@@ -1,0 +1,37 @@
+<odoo>
+    <record id="review_form_student_check" model="ir.ui.view">
+        <field name="name">edu.session.review.form.student.check</field>
+        <field name="model">edu.session.review</field>
+        <field name="inherit_id" ref="edu_session_review.review_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='student_report']" position="before">
+                <field name="student_check_count" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="not student_check_count">
+                    <strong>Đối chiếu video – điểm danh</strong>
+                    <field name="student_check" nolabel="1" class="edu_review_prose"/>
+                </div>
+                <div class="alert alert-success" role="status" invisible="student_check_count or not student_check">
+                    <field name="student_check" nolabel="1"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="session_review_page_student_check" model="ir.ui.view">
+        <field name="name">edu.session.form.review.student.check</field>
+        <field name="model">edu.session</field>
+        <field name="inherit_id" ref="edu_session_review.session_review_page"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='ai_student_report']" position="before">
+                <field name="ai_student_check_count" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="not ai_student_check_count">
+                    <strong>Đối chiếu video – điểm danh</strong>
+                    <field name="ai_student_check" nolabel="1" class="edu_session_review_prose"/>
+                </div>
+                <div class="alert alert-success" role="status" invisible="ai_student_check_count or not ai_student_check">
+                    <field name="ai_student_check" nolabel="1"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

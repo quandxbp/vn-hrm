@@ -51,12 +51,49 @@ def highlight_values(clips):
                                for p, s, e, r in clips] or False}
 
 
+# Optional worker keys outside the Gemini report schema (validate_report checks the exact key set).
+EXTRA_KEYS = ('highlights', 'other_students')
+OTHER_KEY = re.compile(r'student_[0-9]{1,12}')
+
+
+def clean_other_students(items, durations):
+    out = []
+    for item in items if isinstance(items, list) else []:
+        try:
+            key, frames, part, at = item['key'], item['frames'], item['first_part'], item['first_at']
+            ok = (OTHER_KEY.fullmatch(key) and type(frames) is int and frames > 0 and type(part) is int
+                  and part in durations and 0 <= timestamp(at) <= durations[part])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if ok:
+            out.append({'key': key, 'frames': frames, 'first_part': part, 'first_at': at})
+    return out[:10]
+
+
 def split_highlights(data, durations):
-    """(report without 'highlights', field values for edu.session.review)."""
-    if not isinstance(data, dict) or 'highlights' not in data:
+    """(report without the extra worker keys, field values for edu.session.review)."""
+    if not isinstance(data, dict) or not set(EXTRA_KEYS) & set(data):
         return data, {}
-    report = {k: v for k, v in data.items() if k != 'highlights'}
-    return report, highlight_values(clean_highlights(data.get('highlights'), durations))
+    report = {k: v for k, v in data.items() if k not in EXTRA_KEYS}
+    values = {}
+    if 'highlights' in data:
+        values.update(highlight_values(clean_highlights(data.get('highlights'), durations)))
+    if 'other_students' in data:
+        values['other_students_json'] = clean_other_students(data.get('other_students'), durations) or False
+    return report, values
+
+
+def other_student_rows(env, roster):
+    """Every other student (archived ones too: a former student may still join), full names only."""
+    own = {row['key'] for row in roster or []}
+    rows = []
+    for student in env['edu.student'].sudo().with_context(active_test=False).search([], order='id'):
+        key = 'student_%s' % student.id
+        aliases = list(dict.fromkeys(' '.join(name.split()) for name in (student.name_en or '', student.name_vi or '')
+                                     if len(name.split()) >= 2))
+        if key not in own and aliases:
+            rows.append({'key': key, 'aliases': aliases[:5]})
+    return rows[:5000]
 
 
 def duration_text(seconds):

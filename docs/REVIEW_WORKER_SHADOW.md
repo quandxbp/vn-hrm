@@ -115,6 +115,27 @@ Người quản lý muốn biết đoạn 2–5 phút dạy/tương tác tốt n
   bấm lại khi đã xong/lỗi tạo lượt mới, đang chạy thì không tạo thêm. Tuần đã khóa vẫn dùng được (chỉ đọc video,
   không ghi buổi học/lương).
 
+## Đối chiếu học sinh: video – điểm danh – học sinh ngoài buổi (17.0.1.6.0, 01/12/2026)
+
+Người dùng yêu cầu: mọi học sinh trong buổi phải được xác nhận trên video, bất kể model; thiếu hoặc có tên
+học sinh khác thì cảnh báo ở cột **Nhận xét** (không trộn vào cột *Cảnh báo* của lương).
+
+- Odoo (`models/student_check.py`), áp dụng cho mọi báo cáo `done` có `student_observations` (worker và Gemini),
+  tính lại khi đổi điểm danh: điểm danh **có mặt** mà video không xác nhận (`not_observed` **hoặc** `uncertain`
+  — trước đây "chưa xác định" không cảnh báo) → cảnh báo; điểm danh **vắng** mà thấy tên → cảnh báo; học sinh ngoài
+  buổi thấy trên video → cảnh báo. Không có ô tên nào đọc được → ghi rõ "cần xem thủ công". Lưu ở
+  `student_check`/`student_check_count`; cột Nhận xét: `HS: n` (vàng, `fa-user-times`), hoặc giữ nhãn cảnh báo
+  thời lượng và thêm "Cần kiểm tra · n HS". Không đổi điểm danh, lương hay nội dung báo cáo.
+- Worker: OCR phóng 2x khung < 1600 px; khớp gần đúng họ/tên đệm OCR đọc sai (tên gọi phải đúng: An ≠ Anh);
+  họ phổ biến ("Nguyen" trong "An Nguyen") không còn là alias một chữ. Học sinh ngoài buổi: Odoo gửi `others`
+  (khóa + họ tên ≥ 2 chữ của mọi học sinh khác, kể cả đã lưu trữ) chỉ cho dòng tạo từ 17.0.1.6.0 (`send_others`);
+  danh sách ở lại .36, không gửi Gemini. Worker trả `other_students` (chỉ khóa, ≥ 2 khung, họ tên khớp chính xác,
+  bỏ người trùng tên với học sinh trong buổi) **chỉ khi spec có `others`**.
+- **Thứ tự deploy: worker trước** (store chấp nhận khóa `others`), rồi Odoo. Odoo cũ không gửi `others` nên worker
+  mới không trả khóa lạ.
+- Mô phỏng trên production trước deploy: 55/99 buổi worker và 4/82 buổi Gemini có cảnh báo (60 lượt "chưa xác
+  định", 7 "không thấy", 2 "vắng nhưng thấy").
+
 ## Bật
 
 1. Upgrade/cài addon trên đúng DB (`-i edu_review_shadow` lần đầu). Pause worker theo quy trình bàn giao.

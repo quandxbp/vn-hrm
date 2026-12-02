@@ -435,6 +435,35 @@ def student_observations(roster, parts, visuals, matcher, interval, spoken=None)
     return out
 
 
+def other_students(others, roster, visuals, min_frames=2, limit=10):
+    """Students of the centre who are NOT in this session's roster, read on screen in >= min_frames frames.
+
+    Exact full names (2+ words) only, no given-name or fuzzy matching, and a name that is also a roster
+    alias (namesake) is ignored: a false 'outsider' alert is worse than a missed one. Keys only in the
+    result; Odoo turns them back into names."""
+    from .roster import Matcher
+    rows = [{'key': o['key'], 'aliases': [a for a in o.get('aliases') or [] if len(a.split()) >= 2]}
+            for o in others or [] if isinstance(o, dict)]
+    roster_keys = {r['key'] for r in roster or []}
+    matcher = Matcher([r for r in rows if r['key'] not in roster_keys], given_names=False)
+    own = Matcher(roster)
+    for pattern in [p for p in matcher.patterns if p in own.patterns]:
+        del matcher.patterns[pattern]
+    seen = {}
+    for number in sorted(visuals):
+        for frame in (visuals.get(number) or {}).get('frames') or []:
+            keys = set()
+            for _, _, found in matcher.find(frame.get('text') or ''):
+                if len(found) == 1:
+                    keys |= found
+            for key in keys:
+                hit = seen.setdefault(key, {'key': key, 'frames': 0, 'first_part': number,
+                                            'first_at': clock(frame['t'])})
+                hit['frames'] += 1
+    out = [h for h in seen.values() if h['frames'] >= min_frames]
+    return sorted(out, key=lambda h: -h['frames'])[:limit]
+
+
 # ----------------------------------------------------------------- reduce
 def reduce_prompt(spec, parts, timeline, notes, teaching_seconds, boundary=None):
     total = sum(p['duration'] for p in parts.values())

@@ -342,6 +342,71 @@ class TestOfficialWorkerReview(ShadowBase):
         with self.assertRaises(UserError):                     # source no longer current
             self.session.action_find_highlights()
 
+    def _check_review(self, observations, others=None):
+        self.review.write({'state': 'done', 'analysis_started': False, 'error': False, 'teaching_minutes': 28,
+                           'result_json': {'student_observations': observations},
+                           'other_students_json': others or False})
+        self.session.invalidate_recordset()
+        return self.review
+
+    def test_student_check_alerts_on_unconfirmed_absent_seen_and_outsiders(self):
+        key = self.review.roster_snapshot[0]['key']
+        attendee = self.session.attendee_ids
+        review = self._check_review([{'student_key': key, 'attendance': 'uncertain'}])
+        self.assertEqual(review.student_check_count, 1)              # uncertain is no longer silent
+        self.assertIn('video không đọc được ô tên nào', review.student_check)
+        status = self.session.ai_review_list_status
+        self.assertEqual((status['tone'], status['label'], status['caption']), ('warning', 'HS: 1', 'Cần kiểm tra · 1 HS'))
+        review.teaching_minutes = 20                                  # duration warning keeps its label
+        status = self.session.ai_review_list_status
+        self.assertEqual((status['label'], status['caption']), ('20:00 < 25′', 'Cần kiểm tra · 1 HS'))
+        self.assertIn('Cần kiểm tra 1 mục', status['title'])
+        review.teaching_minutes = 28
+        review = self._check_review([{'student_key': key, 'attendance': 'present', 'first_observed_part': 1,
+                                      'first_observed_at': '00:10'}])
+        self.assertEqual(review.student_check_count, 0)
+        self.assertIn('video khớp điểm danh', review.student_check)
+        self.assertEqual(self.session.ai_review_list_status['label'], 'Đã có')
+        attendee.present = False                                      # marked absent but seen on screen
+        self.assertEqual(review.student_check_count, 1)
+        self.assertIn('điểm danh vắng nhưng thấy tên trên video (Phần 1 · 00:10)', review.student_check)
+        other = self.env['edu.student'].create({'name_vi': 'Outsider Kid'})
+        review = self._check_review([{'student_key': key, 'attendance': 'not_observed'}],
+                                    [{'key': 'student_%s' % other.id, 'frames': 4, 'first_part': 1, 'first_at': '03:20'}])
+        self.assertEqual(review.student_check_count, 1)               # absent + not seen is fine; outsider is not
+        self.assertIn('không có trong buổi này', review.student_check)
+        self.assertIn(other.display_name, review.student_check)
+
+    def test_new_rows_send_other_students_and_strip_the_result_key(self):
+        other = self.env['edu.student'].create({'name_vi': 'Khoa Pham Minh'})
+        row = self.Shadow._queue_official()
+        self.assertTrue(row.send_others)
+        self.assertIn({'key': 'student_%s' % other.id, 'aliases': ['KHOA PHAM MINH']}, row.others_json)
+        self.assertNotIn(self.session.attendee_ids.student_id.id,
+                         [int(o['key'].split('_')[1]) for o in row.others_json])
+        self.advance(row)
+        self.assertIn('others', self.worker.jobs[row.job_key]['spec'])
+        result = {'summary': 'x', 'other_students': [
+            {'key': 'student_%s' % other.id, 'frames': 3, 'first_part': 1, 'first_at': '02:00'},
+            {'key': 'teacher_1', 'frames': 3, 'first_part': 1, 'first_at': '02:00'}]}
+        self.worker.jobs[row.job_key].update(state='done', result=result, metrics={'wall_seconds': 60})
+        seen = []
+
+        def validate(data, *args, **kwargs):
+            seen.append(set(data))
+            return dict(self.VALUES)
+        with patch.object(shadow_module, 'validate_report', side_effect=validate):
+            self.advance(row)
+        self.assertEqual(seen, [{'summary'}, {'summary'}])
+        self.assertEqual(row.official_review_id.other_students_json,
+                         [{'key': 'student_%s' % other.id, 'frames': 3, 'first_part': 1, 'first_at': '02:00'}])
+
+    def test_rows_created_before_the_upgrade_keep_their_spec(self):
+        row = self.Shadow._queue_official()
+        row.write({'send_others': False, 'others_json': False})
+        self.advance(row)
+        self.assertNotIn('others', self.worker.jobs[row.job_key]['spec'])
+
     def test_not_published_when_another_report_finished_first(self):
         row = self.Shadow._queue_official()
         self.review.state = 'done'

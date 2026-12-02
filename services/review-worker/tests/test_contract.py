@@ -401,6 +401,35 @@ class GeminiBackend(unittest.TestCase):
             self.run_with([self.ok('MAX_TOKENS')])
 
 
+class StudentCheck(unittest.TestCase):
+    OTHERS = [{'key': 'student_90', 'aliases': ['PHẠM MINH KHOA', 'Khoa']},
+              {'key': 'student_91', 'aliases': ['NGUYỄN AN']},          # namesake of a roster student
+              {'key': 'student_92', 'aliases': ['ĐỖ THU HÀ']}]
+
+    def test_ocr_misread_full_name_still_confirms_presence(self):
+        matcher = Matcher(ROSTER)
+        self.assertEqual(matcher.keys_in('TRAM BINH  Teacher  NGUYFN AN')[0], {'student_12', 'student_11'})
+        self.assertEqual(matcher.keys_in('NGUYEN AM')[0], set())        # given name misread: not confirmed
+        self.assertEqual(matcher.keys_in('NGUYEN ANH TUAN')[0], set())  # another child (Anh), never An
+        self.assertEqual(matcher.keys_in('LE CHA')[0], set())
+
+    def test_other_students_need_exact_full_name_in_two_frames(self):
+        visuals = {1: frames(60, lambda t: ['NGUYỄN AN', 'Pham Minh Khoa'] + (['DO THU HA'] if t == 20 else [])),
+                   2: frames(30, lambda t: ['Khoa'])}
+        out = synth.other_students(self.OTHERS, ROSTER, visuals)
+        self.assertEqual(out, [{'key': 'student_90', 'frames': 6, 'first_part': 1, 'first_at': '00:00'}])
+        self.assertEqual(synth.other_students([], ROSTER, visuals), [])
+
+    def test_spec_accepts_optional_others_only_in_shape(self):
+        from review_worker.store import validate_spec
+        spec = {'roster': ROSTER, 'planned_minutes': 60, 'parts': [{'number': 1, 'size': 10, 'md5': '0' * 32}]}
+        validate_spec(dict(spec, others=self.OTHERS))
+        validate_spec(spec)
+        for bad in ('x', [{'key': 'teacher_1'}], [{'key': 'student_1', 'aliases': [1]}]):
+            with self.assertRaises(ValueError):
+                validate_spec(dict(spec, others=bad))
+
+
 class StoreIdempotency(unittest.TestCase):
     def test_same_key_same_spec_returns_job_and_conflict_otherwise(self):
         with tempfile.TemporaryDirectory() as tmp:

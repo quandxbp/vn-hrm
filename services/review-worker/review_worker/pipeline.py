@@ -299,6 +299,8 @@ class Pipeline:
         speech = sum(min(s['end'], p['duration']) - s['start'] for p in parts.values() for s in p['segments'])
         result = synth.assemble(llm_out['reduced'], evidence, parts, segments_by_part, students,
                                 speech / total if total else 0, any(p['has_audio'] for p in probes.values()))
+        if 'others' in spec:   # only Odoo >= edu_review_shadow 17.0.1.6.0 sends it, and accepts this key
+            result['other_students'] = synth.other_students(spec['others'], spec.get('roster') or [], visuals)
         metrics = {'pipeline_version': PIPELINE_VERSION, 'backend': self.settings.synth_backend, 'reduce_backend': self.settings.reduce_backend,
                    'whisper_model': self.settings.whisper_model, 'wall_seconds': round(time.monotonic() - started, 1),
                    'video_seconds': round(total, 1), 'stage_seconds': timings, 'peak_child_rss_mb': peak_rss_mb(),

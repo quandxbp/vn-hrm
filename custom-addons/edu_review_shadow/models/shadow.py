@@ -46,7 +46,7 @@ from odoo.exceptions import UserError
 
 from odoo.addons.edu_session_review.models.report import validate_report
 
-from .highlight import split_highlights
+from .highlight import other_student_rows, split_highlights
 from odoo.addons.edu_video.models.job import parse_drive_url
 
 _logger = logging.getLogger(__name__)
@@ -108,6 +108,10 @@ class ReviewShadow(models.Model):
                              'Trạng thái', default='upload', required=True, index=True, readonly=True)
     parts_json = fields.Json(readonly=True, copy=False)       # number/size/md5/file id; no tokens
     roster_json = fields.Json(readonly=True, copy=False)
+    # Other students of the centre (key + full-name aliases), sent so the worker can flag a name on screen
+    # that does not belong to this session. A flag, not the list itself: Odoo stores an empty list as False.
+    send_others = fields.Boolean(readonly=True, copy=False)
+    others_json = fields.Json(readonly=True, copy=False)
     uploaded_mb = fields.Integer('Đã gửi (MB)', readonly=True)
     total_mb = fields.Integer('Tổng (MB)', readonly=True)
     worker_stage = fields.Char('Bước worker', readonly=True)
@@ -307,7 +311,8 @@ class ReviewShadow(models.Model):
             take.write({'state': 'cancelled', 'cleanup_pending': True,
                         'error': 'Đã chuyển sang Kim Worker (worker nội bộ được ưu tiên).'})
             created |= self.create({'mode': 'official', 'session_id': session.id, 'job_key': key, 'priority': priority,
-                                    'roster_json': roster, 'source_signature': signature, 'planned_minutes': planned})
+                                    'roster_json': roster, 'source_signature': signature, 'planned_minutes': planned,
+                                    'send_others': True, 'others_json': other_student_rows(self.env, roster)})
         return created
 
     @api.model
@@ -352,16 +357,20 @@ class ReviewShadow(models.Model):
                         'error': 'Đã chuyển lại sang Kim Worker (worker tạm hết hạn mức Gemini, đã xử lý).'})
             created |= self.create({'mode': 'official', 'session_id': session.id, 'job_key': key,
                                     'priority': row.priority, 'roster_json': roster, 'source_signature': signature,
-                                    'planned_minutes': planned})
+                                    'planned_minutes': planned, 'send_others': True,
+                                    'others_json': other_student_rows(self.env, roster)})
             row.write({'fallback_checked': True,
                        'fallback_note': ('requeued' + (':gemini_cancelled' if take else ''))})
         return created
 
     # ------------------------------------------------------------------ steps
     def _spec(self):
-        return {'roster': self.roster_json or [], 'prompt_version': '2.1',
+        spec = {'roster': self.roster_json or [], 'prompt_version': '2.1',
                 'planned_minutes': self.planned_minutes or 0,
                 'parts': [{k: p[k] for k in ('number', 'size', 'md5')} for p in self.parts_json]}
+        if self.send_others:   # rows created before 17.0.1.6.0 keep their original spec (same job on the worker)
+            spec['others'] = self.others_json or []
+        return spec
 
     def _metadata(self):
         parts = []
@@ -455,7 +464,8 @@ class ReviewShadow(models.Model):
         """Only the clips go to the target report, and only while it still describes these videos."""
         review = self.target_review_id.sudo()
         durations = {int(k): float(v) for k, v in (self.durations_json or {}).items()}
-        values = split_highlights(self.result_json or {}, durations)[1]
+        values = {k: v for k, v in split_highlights(self.result_json or {}, durations)[1].items()
+                  if k.startswith('highlight_')}
         if not review or review.state != 'done' or review.source_signature != self.source_signature \
                 or review.session_id._review_signature() != self.source_signature:
             note = 'not_attached:review_changed'

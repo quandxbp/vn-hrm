@@ -24,8 +24,16 @@ def canonical_hash(payload):
 
 def validate_spec(spec):
     """Validate the job spec sent by Odoo. Raise ValueError with a short code."""
-    if not isinstance(spec, dict) or set(spec) - {'roster', 'planned_minutes', 'parts', 'prompt_version'}:
+    if not isinstance(spec, dict) or set(spec) - {'roster', 'planned_minutes', 'parts', 'prompt_version', 'others'}:
         raise ValueError('spec')
+    # Optional: every other student of the centre (key + aliases), only to spot a name that does not
+    # belong to this session on screen. Stays on this machine; never sent to a text API.
+    others = spec.get('others')
+    if others is not None and (not isinstance(others, list) or len(others) > 5000 or any(
+            not isinstance(row, dict) or not re.fullmatch(r'student_[0-9]{1,12}', str(row.get('key', '')))
+            or not isinstance(row.get('aliases', []), list) or len(row.get('aliases', [])) > 5
+            or any(not isinstance(a, str) or len(a) > 200 for a in row.get('aliases', [])) for row in others)):
+        raise ValueError('others')
     parts = spec.get('parts')
     if not isinstance(parts, list) or not 1 <= len(parts) <= 10:
         raise ValueError('parts')
