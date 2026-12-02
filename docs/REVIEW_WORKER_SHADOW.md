@@ -136,6 +136,26 @@ học sinh khác thì cảnh báo ở cột **Nhận xét** (không trộn vào 
 - Mô phỏng trên production trước deploy: 55/99 buổi worker và 4/82 buổi Gemini có cảnh báo (60 lượt "chưa xác
   định", 7 "không thấy", 2 "vắng nhưng thấy").
 
+## Xác nhận học sinh qua việc giáo viên gọi tên (17.0.1.7.0, 02/12/2026)
+
+- Worker tìm tên học sinh của buổi trong transcript Whisper cục bộ. Mỗi câu chỉ tính một lần.
+  Tên trùng từ tiếng Anh/từ vựng lớp học (An, Long, My, Son, Daisy…, xem `ENGLISH_NAMES`) chỉ
+  tính khi đi sau lời chào/khen (Hi, Hello, Good job…) hoặc đứng trước dấu `, ? !`. Họ đứng một
+  mình (Nguyen…) không tính.
+- Gọi tên **≥ 2 lần cách nhau ≥ 1 phút** (hoặc ở hai phần video khác nhau) = xác nhận có tham gia,
+  như thấy tên trên màn hình. Gọi 1 lần, hoặc 2 lần trong vòng 1 phút: vẫn cảnh báo, ghi số lần gọi.
+- Điểm danh **vắng** mà được gọi tên đủ ngưỡng: cảnh báo kèm vị trí lần gọi đầu.
+- Worker trả khóa phụ `spoken_students` (`key, count, first_part, first_at, confirmed`); Odoo bỏ
+  khỏi báo cáo trước `validate_report` và lưu vào `spoken_json` dạng `{'students': [...]}`.
+  `observation.attendance` vẫn là `uncertain` vì trong schema báo cáo `present` nghĩa là thấy trên hình.
+- Báo cáo cũ (trước 17.0.1.7.0) chỉ có số lần gọi trong nhận xét của từng em: Odoo coi ≥ 2 lần là
+  đủ (không có mốc thời gian). Báo cáo Gemini không có transcript nên không áp dụng.
+- Whisper nhận tên học sinh của buổi làm `hotwords` (không dấu), chỉ trên máy worker; ASR cache
+  của job cũ giữ nguyên.
+- **Thứ tự deploy: Odoo 17.0.1.7.0 trước, worker sau** (Odoo cũ sẽ từ chối khóa `spoken_students`).
+- Thử trên 2 transcript thật còn giữ trên .36: 3/3 học sinh có mặt được xác nhận qua giọng nói,
+  học sinh còn lại không được gọi lần nào.
+
 ## Bật
 
 1. Upgrade/cài addon trên đúng DB (`-i edu_review_shadow` lần đầu). Pause worker theo quy trình bàn giao.

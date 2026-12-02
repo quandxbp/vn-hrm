@@ -350,22 +350,94 @@ def apply_boundaries(rows_by_part, labels_by_part, start, end, min_speech=30):
 
 
 # ----------------------------------------------------------------- students
+# Given names that are also everyday English words or class vocabulary ("An apple", "a Long story",
+# "Daisy is a flower") count only when said as a call: after a greeting/praise word or before , ? !
+# Other names count anywhere: teachers often start a sentence with the name ("Linh, number two").
+ENGLISH_NAMES = {'an', 'long', 'my', 'son', 'tin', 'bin', 'van', 'kim', 'may', 'ha', 'hung', 'mark', 'jack',
+                 'rose', 'grace', 'sunny', 'lucky', 'bill', 'ken', 'tom', 'sam', 'max', 'ben', 'joy', 'hope',
+                 'daisy', 'lily', 'cherry', 'candy', 'honey', 'angel', 'sky', 'star', 'summer', 'winter',
+                 'april', 'june', 'august', 'king', 'tiger', 'bear', 'apple', 'orange', 'coco', 'kiwi', 'pat',
+                 'art', 'bell', 'dawn', 'faith', 'ivy', 'jade', 'pearl', 'ruby', 'violet', 'iris', 'olive',
+                 'bob', 'rich', 'frank', 'chase', 'win', 'happy', 'bean', 'nut', 'pie', 'sugar'}
+CALL_CUES = {'hi', 'hello', 'hey', 'bye', 'goodbye', 'thanks', 'thank', 'you', 'job', 'done', 'great',
+             'excellent', 'good', 'ok', 'okay', 'yes', 'now', 'please', 'so', 'wow', 'right', 'morning',
+             'afternoon', 'evening', 'night', 'perfect', 'nice', 'correct', 'very'}
+SPOKEN_MIN, SPOKEN_GAP = 2, 60   # approved 02/12/2026: >= 2 calls at least 1 minute apart
+
+
+def _called(text, start, end):
+    """Is the roster name at text[start:end] said as a name, not as an ordinary word?"""
+    from .roster import FAMILY, fold, tokens
+    words = [fold(w) for _, _, w in tokens(text[start:end])]
+    if len(words) > 1:
+        return True
+    word = words[0]
+    if word in FAMILY:
+        return False
+    if word not in ENGLISH_NAMES:
+        return True
+    before, after = text[:start].rstrip(), text[end:].lstrip()
+    prev = fold(tokens(before)[-1][2]) if tokens(before) else ''
+    return prev in CALL_CUES or after[:1] in (',', '?', '!')
+
+
+def spoken_mentions(roster, parts, matcher):
+    """{key: [(part, seconds)]} for each time the teacher says a roster student's name (local ASR)."""
+    out = {row['key']: [] for row in roster}
+    for number in sorted(parts):
+        for seg in parts[number]['segments']:
+            said = set()   # one call per transcript segment ("Hello Kelly ... how are you Kelly?")
+            for start, end, keys in matcher.find(seg['text'], strict_case=True):
+                key = next(iter(keys)) if len(keys) == 1 else None
+                if key in out and key not in said and _called(seg['text'], start, end):
+                    said.add(key)
+                    out[key].append((number, float(seg['start'])))
+    return out
+
+
+def spoken_confirmed(times):
+    if len(times) < SPOKEN_MIN:
+        return False
+    return len({p for p, _ in times}) > 1 or max(t for _, t in times) - min(t for _, t in times) >= SPOKEN_GAP
+
+
 def spoken_counts(roster, parts, matcher):
-    counts = {row['key']: 0 for row in roster}
-    for part in parts.values():
-        for seg in part['segments']:
-            for _, _, keys in matcher.find(seg['text'], strict_case=True):
-                if len(keys) == 1:
-                    key = next(iter(keys))
-                    counts[key] = counts.get(key, 0) + 1
-    return counts
+    return {key: len(times) for key, times in spoken_mentions(roster, parts, matcher).items()}
 
 
-def student_observations(roster, parts, visuals, matcher, interval, spoken=None):
+def name_hints(roster, limit=400):
+    """Whisper hotwords: the session's student names without accents (lessons are transcribed as
+    English), e.g. 'Phi Long, Jimmy'. Stays on the VPS like the transcript."""
+    import unicodedata
+    seen = []
+    for row in roster:
+        for alias in row.get('aliases') or []:
+            plain = unicodedata.normalize('NFD', alias).replace('đ', 'd').replace('Đ', 'D')
+            plain = ' '.join(w.capitalize() for w in ''.join(c for c in plain if unicodedata.category(c) != 'Mn').split())
+            if plain and plain not in seen:
+                seen.append(plain)
+    return ', '.join(seen)[:limit] or None
+
+
+def spoken_students(mentions, parts):
+    """Extra result key 'spoken_students' (Odoo >= edu_review_shadow 17.0.1.7.0 strips and stores it)."""
+    out = []
+    for key, times in sorted(mentions.items()):
+        if times:
+            part, t = times[0]
+            out.append({'key': key, 'count': len(times), 'first_part': part,
+                        'first_at': clock(min(t, math.floor(parts[part]['duration']))),
+                        'confirmed': spoken_confirmed(times)})
+    return out
+
+
+def student_observations(roster, parts, visuals, matcher, interval, spoken=None, mentions=None):
     """Presence only from on-screen names. not_observed only when every part has readable frames,
     OCR read other roster names in most frames of every part, this student never appears on screen
-    AND the student's name is never spoken. A spoken name blocks any absence claim."""
-    spoken = spoken or {}
+    AND the student's name is never spoken. A spoken name blocks any absence claim; repeated calls
+    stay 'uncertain' here (the report schema means 'seen') and Odoo reads them from spoken_students."""
+    mentions = mentions or {}
+    spoken = spoken or {key: len(times) for key, times in mentions.items()}
     numbers = sorted(parts)
     first_part = numbers[0]
     seen = {row['key']: [] for row in roster}
@@ -423,6 +495,12 @@ def student_observations(roster, parts, visuals, matcher, interval, spoken=None)
                             comment='Không thấy tên học sinh trên màn hình ở mọi phần dù tên các học sinh khác đọc được, '
                                     'và không nghe gọi tên trong bản ghi. Cần xác nhận điểm danh; có thể học sinh đổi tên hiển thị.',
                             evidence=[{'part': n, 'start': '00:00', 'end': clock(limit[n])} for n in numbers]))
+        elif spoken_confirmed(mentions.get(row['key']) or []):
+            part, t = mentions[row['key']][0]
+            out.append(dict(base, attendance='uncertain', first_observed_part=None, first_observed_at=None,
+                            comment='Giáo viên gọi tên học sinh %d lần trong buổi (lần đầu Phần %s · %s); xác nhận có '
+                                    'tham gia qua giọng nói, chưa thấy tên trên màn hình.'
+                                    % (len(mentions[row['key']]), part, clock(min(t, limit[part]))), evidence=[]))
         elif spoken.get(row['key']):
             out.append(dict(base, attendance='uncertain', first_observed_part=None, first_observed_at=None,
                             comment='Giáo viên có gọi tên học sinh trong buổi (%d lần theo bản ghi tự động) nhưng chưa '

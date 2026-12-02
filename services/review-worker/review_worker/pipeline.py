@@ -92,9 +92,9 @@ def peak_rss_mb():
 
 
 # ----------------------------------------------------------------- stage functions (child processes)
-def _asr(wav, out, settings):
+def _asr(wav, out, settings, hotwords=None):
     from .asr import transcribe
-    media.atomic_json(out, transcribe(wav, settings))
+    media.atomic_json(out, transcribe(wav, settings, hotwords))
     return True
 
 
@@ -270,7 +270,8 @@ class Pipeline:
                     wav = job_dir / ('part-%02d.wav' % number)
                     if not wav.exists():
                         self._stage(key, 'audio', done / steps, timings, media.extract_audio, video, wav)
-                    self._stage(key, 'asr', (done + 0.5) / steps, timings, _asr, wav, asr_path, self.settings)
+                    self._stage(key, 'asr', (done + 0.5) / steps, timings, _asr, wav, asr_path, self.settings,
+                                synth.name_hints(spec.get('roster') or []))
                     wav.unlink(missing_ok=True)
                 else:
                     media.atomic_json(asr_path, {'language': None, 'segments': []})
@@ -292,15 +293,17 @@ class Pipeline:
         matcher = Matcher(spec.get('roster'))
         evidence = synth.Evidence(parts, self.settings.window_seconds)
         segments_by_part = {int(k): [tuple(s) for s in v] for k, v in llm_out['segments'].items()}
-        spoken = synth.spoken_counts(spec.get('roster') or [], parts, matcher)
+        mentions = synth.spoken_mentions(spec.get('roster') or [], parts, matcher)
         students = synth.student_observations(spec.get('roster') or [], parts, visuals, matcher,
-                                              self.settings.frame_interval, spoken)
+                                              self.settings.frame_interval, mentions=mentions)
         total = sum(p['duration'] for p in parts.values())
         speech = sum(min(s['end'], p['duration']) - s['start'] for p in parts.values() for s in p['segments'])
         result = synth.assemble(llm_out['reduced'], evidence, parts, segments_by_part, students,
                                 speech / total if total else 0, any(p['has_audio'] for p in probes.values()))
         if 'others' in spec:   # only Odoo >= edu_review_shadow 17.0.1.6.0 sends it, and accepts this key
             result['other_students'] = synth.other_students(spec['others'], spec.get('roster') or [], visuals)
+        # Needs Odoo >= edu_review_shadow 17.0.1.7.0, which strips it before validate_report (deploy Odoo first).
+        result['spoken_students'] = synth.spoken_students(mentions, parts)
         metrics = {'pipeline_version': PIPELINE_VERSION, 'backend': self.settings.synth_backend, 'reduce_backend': self.settings.reduce_backend,
                    'whisper_model': self.settings.whisper_model, 'wall_seconds': round(time.monotonic() - started, 1),
                    'video_seconds': round(total, 1), 'stage_seconds': timings, 'peak_child_rss_mb': peak_rss_mb(),

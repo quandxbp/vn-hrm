@@ -430,6 +430,54 @@ class StudentCheck(unittest.TestCase):
                 validate_spec(dict(spec, others=bad))
 
 
+class SpokenNames(unittest.TestCase):
+    @staticmethod
+    def parts(*texts, duration=1200.0):
+        """texts: (part, second, text)"""
+        out = {}
+        for part, t, text in texts:
+            out.setdefault(part, {'duration': duration, 'segments': []})['segments'].append(
+                {'start': t, 'end': t + 4, 'text': text})
+        return out
+
+    def mentions(self, *texts):
+        return synth.spoken_mentions(ROSTER, self.parts(*texts), Matcher(ROSTER))
+
+    def test_names_said_as_a_call_count_and_ordinary_words_do_not(self):
+        m = self.mentions((1, 10, 'Hi An, how are you today?'), (1, 20, 'An apple a day.'),
+                          (1, 30, 'Chi, can you read number two?'), (1, 40, 'Chi read it.'),
+                          (1, 50, 'Very good, Chi'), (1, 60, 'Nguyen is here?'), (1, 70, 'Ask Trần Bình'),
+                          (1, 80, 'I like an orange'), (1, 90, 'Hello Chi. How are you Chi?'), (1, 100, 'An, sit down!'))
+        self.assertEqual([t for _, t in m['student_11']], [10, 100])      # not "An apple", not "Nguyen"
+        self.assertEqual([t for _, t in m['student_13']], [30, 40, 50, 90])   # once per segment
+        self.assertEqual([t for _, t in m['student_12']], [70])
+
+    def test_confirmation_needs_two_calls_a_minute_apart(self):
+        self.assertFalse(synth.spoken_confirmed([(1, 10.0)]))
+        self.assertFalse(synth.spoken_confirmed([(1, 10.0), (1, 50.0)]))
+        self.assertTrue(synth.spoken_confirmed([(1, 10.0), (1, 70.0)]))
+        self.assertTrue(synth.spoken_confirmed([(1, 1190.0), (2, 5.0)]))
+
+    def test_observation_and_extra_key(self):
+        parts = self.parts((1, 65, 'Hello Chi!'), (1, 200, 'Good job, Chi.'), (1, 300, 'Hi An'), (1, 320, 'Bye An'))
+        mentions = synth.spoken_mentions(ROSTER, parts, Matcher(ROSTER))
+        visuals = {1: frames(1200, lambda t: [])}
+        obs = {o['student_key']: o for o in synth.student_observations(ROSTER, parts, visuals, Matcher(ROSTER), 10,
+                                                                       mentions=mentions)}
+        self.assertEqual(obs['student_13']['attendance'], 'uncertain')
+        self.assertIn('xác nhận có tham gia qua giọng nói', obs['student_13']['comment'])
+        self.assertIn('Phần 1 · 01:05', obs['student_13']['comment'])
+        self.assertNotIn('giọng nói', obs['student_11']['comment'])     # 2 calls 20 s apart: not enough
+        self.assertEqual(synth.spoken_students(mentions, parts), [
+            {'key': 'student_11', 'count': 2, 'first_part': 1, 'first_at': '05:00', 'confirmed': False},
+            {'key': 'student_13', 'count': 2, 'first_part': 1, 'first_at': '01:05', 'confirmed': True}])
+        self.assertEqual(synth.spoken_students({}, parts), [])
+
+    def test_name_hints_are_plain_and_unique(self):
+        self.assertEqual(synth.name_hints(ROSTER), 'Nguyen An, An Nguyen, Tran Binh, Le Chi')
+        self.assertIsNone(synth.name_hints([]))
+
+
 class StoreIdempotency(unittest.TestCase):
     def test_same_key_same_spec_returns_job_and_conflict_otherwise(self):
         with tempfile.TemporaryDirectory() as tmp:

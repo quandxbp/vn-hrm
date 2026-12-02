@@ -1,7 +1,8 @@
 """Speech recognition with segment timestamps (faster-whisper, CPU int8)."""
 
 
-def transcribe(wav, settings):
+def transcribe(wav, settings, hotwords=None):
+    """hotwords: the session's student names, so Whisper writes 'Phi Long' instead of 'feeling'."""
     from faster_whisper import WhisperModel  # heavy import, only inside the stage process
 
     model = WhisperModel(settings.whisper_model, device='cpu', compute_type='int8',
@@ -9,7 +10,7 @@ def transcribe(wav, settings):
     segments, info = model.transcribe(
         str(wav), language=settings.whisper_language or None, beam_size=settings.whisper_beam,
         vad_filter=True, vad_parameters={'min_silence_duration_ms': 700},
-        condition_on_previous_text=False, word_timestamps=False)
+        condition_on_previous_text=False, word_timestamps=False, hotwords=hotwords or None)
     rows = []
     for seg in segments:
         text = ' '.join(seg.text.split())

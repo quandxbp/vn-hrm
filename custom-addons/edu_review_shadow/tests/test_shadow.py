@@ -342,10 +342,10 @@ class TestOfficialWorkerReview(ShadowBase):
         with self.assertRaises(UserError):                     # source no longer current
             self.session.action_find_highlights()
 
-    def _check_review(self, observations, others=None):
+    def _check_review(self, observations, others=None, spoken=False):
         self.review.write({'state': 'done', 'analysis_started': False, 'error': False, 'teaching_minutes': 28,
                            'result_json': {'student_observations': observations},
-                           'other_students_json': others or False})
+                           'other_students_json': others or False, 'spoken_json': spoken})
         self.session.invalidate_recordset()
         return self.review
 
@@ -377,6 +377,36 @@ class TestOfficialWorkerReview(ShadowBase):
         self.assertIn('không có trong buổi này', review.student_check)
         self.assertIn(other.display_name, review.student_check)
 
+    def test_teacher_calls_confirm_presence_and_flag_absent_students(self):
+        key = self.review.roster_snapshot[0]['key']
+        attendee = self.session.attendee_ids
+        call = {'key': key, 'count': 4, 'first_part': 1, 'first_at': '01:05', 'confirmed': True}
+        review = self._check_review([{'student_key': key, 'attendance': 'uncertain'}], spoken={'students': [call]})
+        self.assertEqual(review.student_check_count, 0)
+        self.assertIn('1 em xác nhận qua việc giáo viên gọi tên', review.student_check)
+        self.assertEqual(self.session.ai_review_list_status['label'], 'Đã có')
+        review = self._check_review([{'student_key': key, 'attendance': 'uncertain'}],
+                                    spoken={'students': [dict(call, count=2, confirmed=False)]})
+        self.assertEqual(review.student_check_count, 1)               # 2 calls within a minute: not enough
+        self.assertIn('giáo viên gọi tên 2 lần, chưa đủ để xác nhận', review.student_check)
+        review = self._check_review([{'student_key': key, 'attendance': 'uncertain'}], spoken={'students': []})
+        self.assertEqual(review.student_check_count, 1)
+        attendee.present = False
+        review = self._check_review([{'student_key': key, 'attendance': 'uncertain'}], spoken={'students': [call]})
+        self.assertEqual(review.student_check_count, 1)
+        self.assertIn('điểm danh vắng nhưng giáo viên gọi tên 4 lần trong buổi (lần đầu Phần 1 · 01:05)',
+                      review.student_check)
+
+    def test_reports_before_spoken_students_use_the_count_in_the_comment(self):
+        key = self.review.roster_snapshot[0]['key']
+        comment = ('Giáo viên có gọi tên học sinh trong buổi (%d lần theo bản ghi tự động) nhưng chưa xác nhận '
+                   'được tên trên màn hình; không kết luận vắng. Cần đối chiếu điểm danh.')
+        review = self._check_review([{'student_key': key, 'attendance': 'uncertain', 'comment': comment % 3}])
+        self.assertEqual(review.student_check_count, 0)
+        review = self._check_review([{'student_key': key, 'attendance': 'uncertain', 'comment': comment % 1}])
+        self.assertEqual(review.student_check_count, 1)
+        self.assertIn('gọi tên 1 lần, chưa đủ', review.student_check)
+
     def test_new_rows_send_other_students_and_strip_the_result_key(self):
         other = self.env['edu.student'].create({'name_vi': 'Khoa Pham Minh'})
         row = self.Shadow._queue_official()
@@ -388,7 +418,9 @@ class TestOfficialWorkerReview(ShadowBase):
         self.assertIn('others', self.worker.jobs[row.job_key]['spec'])
         result = {'summary': 'x', 'other_students': [
             {'key': 'student_%s' % other.id, 'frames': 3, 'first_part': 1, 'first_at': '02:00'},
-            {'key': 'teacher_1', 'frames': 3, 'first_part': 1, 'first_at': '02:00'}]}
+            {'key': 'teacher_1', 'frames': 3, 'first_part': 1, 'first_at': '02:00'}],
+            'spoken_students': [{'key': 'student_7', 'count': 3, 'first_part': 1, 'first_at': '01:00', 'confirmed': True},
+                                {'key': 'student_8', 'count': 0, 'first_part': 1, 'first_at': '01:00'}]}
         self.worker.jobs[row.job_key].update(state='done', result=result, metrics={'wall_seconds': 60})
         seen = []
 
@@ -400,6 +432,8 @@ class TestOfficialWorkerReview(ShadowBase):
         self.assertEqual(seen, [{'summary'}, {'summary'}])
         self.assertEqual(row.official_review_id.other_students_json,
                          [{'key': 'student_%s' % other.id, 'frames': 3, 'first_part': 1, 'first_at': '02:00'}])
+        self.assertEqual(row.official_review_id.spoken_json, {'students': [
+            {'key': 'student_7', 'count': 3, 'first_part': 1, 'first_at': '01:00', 'confirmed': True}]})
 
     def test_rows_created_before_the_upgrade_keep_their_spec(self):
         row = self.Shadow._queue_official()

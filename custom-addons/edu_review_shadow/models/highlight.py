@@ -52,7 +52,7 @@ def highlight_values(clips):
 
 
 # Optional worker keys outside the Gemini report schema (validate_report checks the exact key set).
-EXTRA_KEYS = ('highlights', 'other_students')
+EXTRA_KEYS = ('highlights', 'other_students', 'spoken_students')
 OTHER_KEY = re.compile(r'student_[0-9]{1,12}')
 
 
@@ -70,6 +70,23 @@ def clean_other_students(items, durations):
     return out[:10]
 
 
+def clean_spoken_students(items, durations):
+    """Kim Worker's count of teacher calls per roster student (17.0.1.7.0). Wrapped in a dict so that
+    'no student was called' stays distinguishable from a report made before this key existed."""
+    out = []
+    for item in items if isinstance(items, list) else []:
+        try:
+            key, count, part, at = item['key'], item['count'], item['first_part'], item['first_at']
+            ok = (OTHER_KEY.fullmatch(key) and type(count) is int and count > 0 and type(part) is int
+                  and part in durations and 0 <= timestamp(at) <= durations[part])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if ok:
+            out.append({'key': key, 'count': count, 'first_part': part, 'first_at': at,
+                        'confirmed': item.get('confirmed') is True})
+    return {'students': out[:200]}
+
+
 def split_highlights(data, durations):
     """(report without the extra worker keys, field values for edu.session.review)."""
     if not isinstance(data, dict) or not set(EXTRA_KEYS) & set(data):
@@ -80,6 +97,8 @@ def split_highlights(data, durations):
         values.update(highlight_values(clean_highlights(data.get('highlights'), durations)))
     if 'other_students' in data:
         values['other_students_json'] = clean_other_students(data.get('other_students'), durations) or False
+    if 'spoken_students' in data:
+        values['spoken_json'] = clean_spoken_students(data.get('spoken_students'), durations)
     return report, values
 
 
