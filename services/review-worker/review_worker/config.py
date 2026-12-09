@@ -41,7 +41,7 @@ class Settings:
     # Speaker diarization (sherpa-onnx) for the per-student review; empty paths = feature off.
     diar_segmentation: str = ''
     diar_embedding: str = ''
-    diar_threshold: float = 0.5
+    diar_threshold: float = 1.1   # wespeaker resnet34: 0.5 split one lesson into ~450 voices (09/12/2026)
 
 
 def load():
@@ -79,5 +79,5 @@ def load():
         port=int(_env('WORKER_PORT', '8090')),
         diar_segmentation=_env('DIAR_SEGMENTATION_MODEL'),
         diar_embedding=_env('DIAR_EMBEDDING_MODEL'),
-        diar_threshold=float(_env('DIAR_THRESHOLD', '0.5')),
+        diar_threshold=float(_env('DIAR_THRESHOLD', '1.1')),
     )

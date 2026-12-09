@@ -165,7 +165,9 @@ Tốt / Đạt / Cần cố gắng (+ "Chưa đủ dữ liệu"); làm tách gi�
   mô hình `sherpa-onnx-pyannote-segmentation-3-0/model.onnx` và `wespeaker_en_voxceleb_resnet34_LM.onnx`
   (GitHub release k2-fsa/sherpa-onnx). Bật bằng `.env` của worker:
   `DIAR_SEGMENTATION_MODEL=E:\KimReview\models\diar\sherpa-onnx-pyannote-segmentation-3-0\model.onnx`,
-  `DIAR_EMBEDDING_MODEL=E:\KimReview\models\diar\wespeaker_en_voxceleb_resnet34_LM.onnx`, `DIAR_THRESHOLD=0.5`.
+  `DIAR_EMBEDDING_MODEL=E:\KimReview\models\diar\wespeaker_en_voxceleb_resnet34_LM.onnx`, `DIAR_THRESHOLD=1.1`.
+  Ngưỡng đo trên 10 phút buổi thật (1 thầy 1 trò): 0.5 → ~450 cụm, giọng lớn nhất 13% (vô dụng); 0.9 → 52/26%;
+  1.1 → 7 cụm, 65/26% (gần như ép 2 cụm: 67/32%). Tách giọng mất ~4 phút cho 30 phút video.
   Thiếu gói hoặc mô hình: worker chạy như cũ, không có nhận xét học sinh (`diarization_off`).
 - Khi bật: Whisper giữ mốc từng từ; bước `speakers` chạy ngay sau ASR (lúc còn file wav), cache
   `speakers-NN.json`. Lỗi/crash của bước này không làm hỏng job.
@@ -188,6 +190,12 @@ Tốt / Đạt / Cần cố gắng (+ "Chưa đủ dữ liệu"); làm tách gi�
 - Báo cáo cũ/Gemini: nút "Nhận xét học sinh" chạy Kim Worker (cùng loại lượt với "Tìm đoạn nổi bật",
   gắn cả đoạn nổi bật và nhận xét học sinh vào báo cáo đó; điểm và nhận xét giáo viên giữ nguyên).
 - **Thứ tự deploy: Odoo 17.0.1.8.0 trước, worker sau, cuối cùng mới bật `DIAR_*`.**
+- Sự cố deploy 09/12/2026 (web tắt ~7 phút, 10:20–10:27): upgrade 17.0.1.8.0 thành công và checkpoint
+  nghiệp vụ khớp, nhưng `verify.py` còn sót assert của bản 17.0.1.6.0 ("chưa có lượt send_others"). Nhánh
+  rollback của `Apply.ps1` trả source về bản cũ rồi upgrade lại; lần upgrade này lỗi vì DB đã có view mới gọi
+  `action_student_feedback`, nên web không được bật lại. Khôi phục: đặt lại source 1.8.0 (khớp DB), bật web,
+  chạy verify bỏ assert sai, rồi `resume.py`. Bài học: verify chỉ kiểm điều đúng mãi mãi; release thêm view
+  mới thì rollback phải restore `database.dump`, không upgrade lại code cũ; nhánh catch phải luôn bật lại web.
 - Năng lực .36 (đo 09/12/2026): 8 nhân Xeon E5-2630 v3, RAM 32 GB, E: trống ~400 GB; buổi 30 phút mất
   ~35 phút (ASR 4, khung hình 5–8, tổng hợp 20–30); ~7–8 buổi/ngày ≈ 5 giờ máy. Chưa cần thêm VPS.
 
