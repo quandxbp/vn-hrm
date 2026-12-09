@@ -38,6 +38,10 @@ class Settings:
     tesseract: str
     bind: str
     port: int
+    # Speaker diarization (sherpa-onnx) for the per-student review; empty paths = feature off.
+    diar_segmentation: str = ''
+    diar_embedding: str = ''
+    diar_threshold: float = 0.5
 
 
 def load():
@@ -73,4 +77,7 @@ def load():
         tesseract=_env('TESSERACT_BIN', 'tesseract'),
         bind=_env('WORKER_BIND', '127.0.0.1'),
         port=int(_env('WORKER_PORT', '8090')),
+        diar_segmentation=_env('DIAR_SEGMENTATION_MODEL'),
+        diar_embedding=_env('DIAR_EMBEDDING_MODEL'),
+        diar_threshold=float(_env('DIAR_THRESHOLD', '0.5')),
     )

@@ -1,9 +1,11 @@
 """Worker output must pass the real Odoo validator (custom-addons/edu_session_review/models/report.py)."""
 import importlib.util
+import json
 import sys
 import tempfile
 import types
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -524,3 +526,146 @@ class StoreIdempotency(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def talk(*lines):
+    """lines: (start, end, voice, text) -> (parts, speakers_by_part) with word times spread evenly."""
+    segments, speakers = [], []
+    for start, end, voice, text in lines:
+        words = text.split()
+        step = (end - start) / len(words)
+        segments.append({'start': start, 'end': end, 'text': text,
+                         'words': [[round(start + i * step, 2), round(start + (i + 1) * step, 2), w]
+                                   for i, w in enumerate(words)]})
+        speakers.append([start, end, voice])
+    return {1: {'duration': 1800.0, 'segments': segments}}, {1: speakers}
+
+
+def lesson(student_lines):
+    """Teacher (voice 0) talks most; student_lines: [(t, voice, call, answer)]"""
+    lines = [(0, 40, 0, 'Hello everyone, today we learn about animals and how to describe them in full sentences.')]
+    for t, voice, call, answer in student_lines:
+        lines.append((t, t + 20, 0, '%s what animal do you like and why do you like it so much tell me please' % call))
+        lines.append((t + 22, t + 30, voice, answer))
+    return lines
+
+
+class StudentReview(unittest.TestCase):
+    ROSTER1 = [ROSTER[0]]
+    ROSTER2 = [ROSTER[0], ROSTER[2]]
+
+    def run_roles(self, lines, roster):
+        from review_worker import students
+        parts, speakers = talk(*lines)
+        turns = students.build_turns(parts, speakers)
+        modes = students.assign(turns, roster, Matcher(roster))
+        return turns, modes, students.stats(turns, roster)
+
+    def test_one_student_every_other_voice_is_that_student(self):
+        answers = [(100 + 60 * i, 1, 'An,', 'I like dogs because they are friendly') for i in range(5)]
+        turns, modes, numbers = self.run_roles(lesson(answers), self.ROSTER1)
+        self.assertEqual(modes, {1: 'voice'})
+        self.assertEqual(numbers['student_11']['turns'], 5)
+        self.assertEqual(numbers['student_11']['called'], 5)
+        self.assertEqual(numbers['student_11']['answered'], 5)
+        self.assertEqual(numbers['student_11']['avg_words'], 7.0)
+        self.assertEqual({t['role'] for t in turns}, {'teacher', 'student_11'})
+
+    def test_two_students_are_told_apart_by_who_answers_a_called_name(self):
+        answers = [(100, 1, 'Hi An,', 'I like cats a lot'), (200, 2, 'Chi,', 'My favourite is the rabbit'),
+                   (300, 1, 'Okay An,', 'Cats are soft and cute'), (400, 2, 'Good job, Chi.', 'Rabbits can jump high')]
+        turns, modes, numbers = self.run_roles(lesson(answers), self.ROSTER2)
+        self.assertEqual(modes, {1: 'names'})
+        self.assertEqual(numbers['student_11']['turns'], 2)
+        self.assertEqual(numbers['student_13']['turns'], 2)
+        self.assertEqual(next(t for t in turns if t['start'] == 222)['role'], 'student_13')
+
+    def test_one_device_answering_for_both_children_is_split_turn_by_turn(self):
+        answers = [(100, 1, 'Hi An,', 'I like cats'), (200, 1, 'Chi,', 'I like rabbits'),
+                   (300, 1, 'An,', 'Cats are cute'), (400, 1, 'Chi,', 'Rabbits jump')]
+        turns, modes, numbers = self.run_roles(lesson(answers), self.ROSTER2)
+        self.assertEqual(modes, {1: 'shared'})
+        self.assertEqual([t['role'] for t in turns if t['voice'] == 1],
+                         ['student_11', 'student_13', 'student_11', 'student_13'])
+
+    def test_no_dominant_voice_means_no_attribution(self):
+        lines = [(i * 10, i * 10 + 9, i % 3, 'some words spoken here by someone') for i in range(30)]
+        turns, modes, numbers = self.run_roles(lines, self.ROSTER1)
+        self.assertEqual(modes, {1: 'uncertain'})
+        self.assertEqual(numbers['student_11']['turns'], 0)
+
+    def test_a_segment_spoken_by_two_voices_is_split_and_missing_speakers_disable_turns(self):
+        from review_worker import students
+        parts = {1: {'duration': 60.0, 'segments': [{'start': 0, 'end': 4, 'text': 'what is it a cat',
+                                                     'words': [[0, 1, 'what'], [1, 2, 'is'], [2, 2.5, 'it'],
+                                                               [3, 3.5, 'a'], [3.5, 4, 'cat']]}]}}
+        turns = students.build_turns(parts, {1: [[0, 2.6, 0], [2.9, 4, 1]]})
+        self.assertEqual([(t['voice'], t['text']) for t in turns], [(0, 'what is it'), (1, 'a cat')])
+        self.assertIsNone(students.build_turns(parts, {}))
+
+    def test_prompt_schema_and_clean_keep_only_supported_gentle_points(self):
+        from review_worker import students
+        answers = [(100 + 60 * i, 1, 'An,', 'I like dogs because they are friendly') for i in range(5)]
+        turns, modes, numbers = self.run_roles(lesson(answers), self.ROSTER1)
+        text, wanted = students.prompt(self.ROSTER1, turns, numbers, {'summary': 'Animals', 'lesson_content': []},
+                                       Matcher(self.ROSTER1).pseudonymize)
+        self.assertEqual(wanted, ['student_11'])
+        self.assertIn('[student_11]: I like dogs', text)
+        self.assertIn('GV: [student_11], what animal', text)
+        self.assertNotIn('An,', text)
+        self.assertEqual(students.schema(wanted)['properties']['students']['items']['properties']['student_key']['enum'],
+                         ['student_11'])
+        student_turn = next(t['id'] for t in turns if t['role'] == 'student_11')
+        result = {'students': [
+            {'student_key': 'student_11', 'participation': 'good', 'listening': 'ok', 'speaking': 'great',
+             'vocabulary': 'needs_work', 'parent_summary': '[student_11] tham gia tốt (%s), giống [student_13].' % student_turn,
+             'strengths': [{'comment': 'Trả lời đủ câu', 'evidence': [student_turn]},
+                           {'comment': 'Không có dẫn chứng', 'evidence': ['T9.9']}],
+             'improvements': [], 'home_practice': ['Luyện mẫu câu I like ... because ...'], 'language_used': ['I like dogs']},
+            {'student_key': 'student_99', 'parent_summary': 'x'}]}
+        cleaned = students.clean(result, wanted, turns)
+        entry = cleaned['student_11']
+        self.assertEqual(entry['levels'], {'participation': 'good', 'listening': 'ok', 'speaking': 'insufficient',
+                                           'vocabulary': 'needs_work'})
+        self.assertEqual(entry['parent_summary'], '[student_11] tham gia tốt, giống bạn cùng lớp.')
+        self.assertEqual([p['comment'] for p in entry['strengths']], ['Trả lời đủ câu'])
+        self.assertEqual(entry['strengths'][0]['evidence'][0]['part'], 1)
+        fb = students.feedback(self.ROSTER1, turns, modes, numbers, cleaned, 'ok')
+        self.assertEqual(fb['status'], 'ok')
+        self.assertEqual((fb['students'][0]['sufficient'], fb['students'][0]['attribution']), (True, 'voice'))
+
+    def test_student_stage_never_fails_the_job(self):
+        from review_worker import llm, pipeline
+        answers = [(100 + 60 * i, 1, 'An,', 'I like dogs because they are friendly') for i in range(5)]
+        parts, speakers = talk(*lesson(answers))
+        spec = {'roster': self.ROSTER1}
+        settings = types.SimpleNamespace(reduce_backend='gemini')
+
+        class Fake:
+            def __init__(self, answer):
+                self.answer = answer
+
+            def complete(self, system, user, schema, max_tokens):
+                if isinstance(self.answer, Exception):
+                    raise self.answer
+                return self.answer, {'prompt_tokens': 10, 'completion_tokens': 5}
+        with tempfile.TemporaryDirectory() as tmp:
+            job = Path(tmp)
+            answer = {'students': [{'student_key': 'student_11', 'participation': 'good', 'listening': 'good',
+                                    'speaking': 'ok', 'vocabulary': 'ok', 'parent_summary': 'Con tham gia tích cực.',
+                                    'strengths': [], 'improvements': [], 'home_practice': [], 'language_used': []}]}
+            for fake, status in ((Fake(answer), 'ok'), (Fake(llm.LLMError('gemini_quota')), 'quota'),
+                                 (Fake(llm.LLMError('gemini_http_500')), 'llm_error:gemini_http_500')):
+                with unittest.mock.patch.object(llm, 'backend', return_value=fake):
+                    pipeline._student_stage(job, spec, parts, speakers, {'summary': 'x'}, settings)
+                stored = json.loads((job / pipeline.STUDENT_FILE).read_text(encoding='utf-8'))
+                self.assertEqual(stored['feedback']['status'], status)
+            pipeline._student_stage(job, spec, parts, {1: 'diarization_off'}, {}, settings)
+            stored = json.loads((job / pipeline.STUDENT_FILE).read_text(encoding='utf-8'))
+            self.assertEqual(stored['feedback'], {'status': 'diarization_off', 'students': []})
+
+    def test_diarization_is_off_without_models(self):
+        from review_worker import diarize
+        settings = types.SimpleNamespace(diar_segmentation='', diar_embedding='', threads=2, diar_threshold=0.5)
+        self.assertFalse(diarize.enabled(settings))
+        self.assertEqual(diarize.diarize('x.wav', settings), {'speakers': None, 'error': 'diarization_off'})

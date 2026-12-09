@@ -156,6 +156,41 @@ học sinh khác thì cảnh báo ở cột **Nhận xét** (không trộn vào 
 - Thử trên 2 transcript thật còn giữ trên .36: 3/3 học sinh có mặt được xác nhận qua giọng nói,
   học sinh còn lại không được gọi lần nào.
 
+## Nhận xét học sinh và tách giọng nói (addon 17.0.1.8.0, worker students-v1, 09/12/2026)
+
+Quyết định đã duyệt: dùng nội bộ trước, sau này gửi phụ huynh (giọng văn mềm mỏng); thang 3 mức
+Tốt / Đạt / Cần cố gắng (+ "Chưa đủ dữ liệu"); làm tách giọng nói ngay từ đầu.
+
+- **Tách giọng (chỉ trên .36):** `sherpa-onnx==1.13.8` + `sherpa-onnx-core==1.13.8` (cài `--no-deps`),
+  mô hình `sherpa-onnx-pyannote-segmentation-3-0/model.onnx` và `wespeaker_en_voxceleb_resnet34_LM.onnx`
+  (GitHub release k2-fsa/sherpa-onnx). Bật bằng `.env` của worker:
+  `DIAR_SEGMENTATION_MODEL=E:\KimReview\models\diar\sherpa-onnx-pyannote-segmentation-3-0\model.onnx`,
+  `DIAR_EMBEDDING_MODEL=E:\KimReview\models\diar\wespeaker_en_voxceleb_resnet34_LM.onnx`, `DIAR_THRESHOLD=0.5`.
+  Thiếu gói hoặc mô hình: worker chạy như cũ, không có nhận xét học sinh (`diarization_off`).
+- Khi bật: Whisper giữ mốc từng từ; bước `speakers` chạy ngay sau ASR (lúc còn file wav), cache
+  `speakers-NN.json`. Lỗi/crash của bước này không làm hỏng job.
+- **Gán giọng → học sinh** (`students.assign`, theo từng phần video): giáo viên = giọng nói nhiều nhất
+  (≥ 35%); lớp 1 học sinh: mọi giọng khác ≥ 8 giây là học sinh đó; lớp 2+: giọng trả lời trong 12 giây sau
+  khi giáo viên gọi tên (≥ 2 lần, ≥ 60% phiếu); một giọng trả lời cho nhiều tên = chung thiết bị, gán từng lượt
+  theo tên gọi gần nhất (≤ 60 giây); còn đúng 1 giọng và 1 học sinh thì ghép. Không chắc: không gán.
+- **Số liệu tính bằng code:** thời gian nói, số lượt, từ/lượt, câu dài nhất, số lần được gọi, số lần trả lời ngay.
+  Học sinh nói < 20 giây hoặc < 4 lượt: chỉ có số liệu, AI không viết nhận xét.
+- **Một lượt LLM** (cùng backend với reduce, tên đã mã hóa) cho các học sinh đủ dữ liệu: 4 tiêu chí
+  (tham gia, nghe hiểu, nói, từ vựng), tóm tắt cho phụ huynh, ưu điểm/cần luyện thêm có dẫn chứng mã lượt T..,
+  gợi ý luyện ở nhà, từ/mẫu câu con tự nói. Ý không có dẫn chứng hợp lệ bị bỏ; mã học sinh khác thay bằng
+  "bạn cùng lớp". Hết quota/lỗi LLM: status `quota`/`llm_error:*`, báo cáo giáo viên vẫn bình thường.
+- Worker trả khóa phụ `student_feedback` `{status, students: [...]}`; Odoo bỏ khỏi báo cáo trước
+  `validate_report` và lưu vào model `edu.session.student.feedback` (một dòng/học sinh/báo cáo), thay
+  `[student_N]` bằng tên tiếng Anh hoặc tên gọi tiếng Việt. Quản lý sửa nội dung, bấm "Đánh dấu đã duyệt";
+  lần chạy sau chỉ thay bản nháp, không ghi đè bản đã duyệt. `ai_json` giữ bản gốc của AI.
+- Hiển thị: tab "Nhận xét học sinh" trong nhận xét AI và trong buổi học, tab "Nhận xét buổi học" trên hồ sơ
+  học sinh, menu GVNN → Báo cáo → Nhận xét học sinh (mặc định lọc "Chờ duyệt").
+- Báo cáo cũ/Gemini: nút "Nhận xét học sinh" chạy Kim Worker (cùng loại lượt với "Tìm đoạn nổi bật",
+  gắn cả đoạn nổi bật và nhận xét học sinh vào báo cáo đó; điểm và nhận xét giáo viên giữ nguyên).
+- **Thứ tự deploy: Odoo 17.0.1.8.0 trước, worker sau, cuối cùng mới bật `DIAR_*`.**
+- Năng lực .36 (đo 09/12/2026): 8 nhân Xeon E5-2630 v3, RAM 32 GB, E: trống ~400 GB; buổi 30 phút mất
+  ~35 phút (ASR 4, khung hình 5–8, tổng hợp 20–30); ~7–8 buổi/ngày ≈ 5 giờ máy. Chưa cần thêm VPS.
+
 ## Bật
 
 1. Upgrade/cài addon trên đúng DB (`-i edu_review_shadow` lần đầu). Pause worker theo quy trình bàn giao.

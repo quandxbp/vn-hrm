@@ -24,6 +24,7 @@ CLIP_MIN, CLIP_MAX, CLIP_LIMIT = 30, 330, 3
 YOUTUBE_ID = re.compile(r'(?:youtu\.be/|[?&]v=|/shorts/|/live/|/embed/)([A-Za-z0-9_-]{11})')
 STAGES = {'asr': 'nhận dạng giọng nói', 'frames': 'đọc khung hình', 'visual': 'đọc khung hình',
           'synthesis': 'chọn đoạn', 'queued': 'chờ worker', 'receiving': 'nhận video',
+          'speakers': 'tách giọng giáo viên và học sinh', 'students': 'viết nhận xét học sinh', 'audio': 'tách âm thanh',
           'quota_wait': 'chờ hạn mức Gemini miễn phí của ngày mới (khoảng 15:00)'}
 
 
@@ -52,7 +53,7 @@ def highlight_values(clips):
 
 
 # Optional worker keys outside the Gemini report schema (validate_report checks the exact key set).
-EXTRA_KEYS = ('highlights', 'other_students', 'spoken_students')
+EXTRA_KEYS = ('highlights', 'other_students', 'spoken_students', 'student_feedback')
 OTHER_KEY = re.compile(r'student_[0-9]{1,12}')
 
 
@@ -99,6 +100,9 @@ def split_highlights(data, durations):
         values['other_students_json'] = clean_other_students(data.get('other_students'), durations) or False
     if 'spoken_students' in data:
         values['spoken_json'] = clean_spoken_students(data.get('spoken_students'), durations)
+    if 'student_feedback' in data:   # not a field: apply_student_feedback() stores it after the report exists
+        from .student_feedback import clean_student_feedback
+        values['_student_feedback'] = clean_student_feedback(data.get('student_feedback'), durations)
     return report, values
 
 

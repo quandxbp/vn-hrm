@@ -8,12 +8,13 @@ import multiprocessing
 import threading
 import time
 
-from . import PIPELINE_VERSION, media
+from . import PIPELINE_VERSION, diarize, media
 from .roster import Matcher
 
 _logger = logging.getLogger('review_worker')
 CHUNK_WINDOWS = 10
 LLM_FILE = 'llm-v8.json'  # bump when synthesis logic changes; ASR/visual/map caches stay valid
+STUDENT_FILE = 'students-v1.json'   # per-student review (needs speaker diarization)
 
 
 class Cancelled(Exception):
@@ -92,9 +93,55 @@ def peak_rss_mb():
 
 
 # ----------------------------------------------------------------- stage functions (child processes)
-def _asr(wav, out, settings, hotwords=None):
+def _asr(wav, out, settings, hotwords=None, words=False):
     from .asr import transcribe
-    media.atomic_json(out, transcribe(wav, settings, hotwords))
+    media.atomic_json(out, transcribe(wav, settings, hotwords, words))
+    return True
+
+
+def _diar(wav, out, settings):
+    from .diarize import diarize
+    media.atomic_json(out, diarize(wav, settings))
+    return True
+
+
+def _student_stage(job_dir, spec, parts, speakers, reduced, settings):
+    """Per-student review. Never raises for data/LLM problems: the teacher review must not depend on it."""
+    from . import llm, students
+    from .roster import Matcher
+
+    roster = spec.get('roster') or []
+    out = job_dir / STUDENT_FILE
+    if not roster:
+        media.atomic_json(out, {'feedback': {'status': 'no_students', 'students': []}})
+        return True
+    matcher = Matcher(roster)
+    errors = sorted({v for v in speakers.values() if isinstance(v, str)})
+    turns = None if errors else students.build_turns(parts, speakers)
+    if turns is None:
+        media.atomic_json(out, {'feedback': {'status': (errors or ['diarization_missing'])[0][:60], 'students': []}})
+        return True
+    modes = students.assign(turns, roster, matcher)
+    numbers = students.stats(turns, roster)
+    cleaned, status, usage = {}, 'ok', {}
+    if all(m in ('uncertain', 'silent') for m in modes.values()):
+        status = 'roles_uncertain'
+    else:
+        text, wanted = students.prompt(roster, turns, numbers, reduced,
+                                       lambda t: matcher.pseudonymize(t, fuzzy=True))
+        if not wanted:
+            status = 'too_little_speech'
+        else:
+            try:
+                model = llm.backend(settings, settings.reduce_backend)
+                result, usage = model.complete(students.SYSTEM, text, students.schema(wanted),
+                                               max_tokens=900 * len(wanted) + 400)
+                cleaned = students.clean(result, wanted, turns)
+            except llm.LLMError as exc:
+                status = 'quota' if 'quota' in str(exc) else ('llm_error:%s' % exc)[:60]
+    media.atomic_json(out, {'feedback': students.feedback(roster, turns, modes, numbers, cleaned, status),
+                            'usage': {k: usage.get(k) for k in ('prompt_tokens', 'completion_tokens', 'model')
+                                      if usage.get(k) is not None}})
     return True
 
 
@@ -242,7 +289,7 @@ class Pipeline:
         self._check(key)
         self.store.update(key, stage=stage, progress=progress)
         started = time.monotonic()
-        result = isolated(fn, *args) if fn in (_asr, _visual, _llm_stage) else fn(*args)
+        result = isolated(fn, *args) if fn in (_asr, _diar, _visual, _llm_stage, _student_stage) else fn(*args)
         timings[stage] = round(timings.get(stage, 0) + time.monotonic() - started, 1)
         return result
 
@@ -256,6 +303,8 @@ class Pipeline:
         PEAK['mb'] = 0.0
         numbers = sorted(p['number'] for p in spec['parts'])
         parts, visuals, probes = {}, {}, {}
+        diar_on = diarize.enabled(self.settings) and bool(spec.get('roster'))
+        speakers = {}   # part -> [[start, end, voice]] or an error code
         steps = len(numbers) * 3 + 2
         done = 0
         for number in numbers:
@@ -265,16 +314,32 @@ class Pipeline:
                 media.atomic_json(probe_path, self._stage(key, 'probe', done / steps, timings, media.probe, video))
             probes[number] = media.read_json(probe_path)
             asr_path = job_dir / ('asr-%02d.json' % number)
-            if not asr_path.exists():
+            speakers_path = job_dir / ('speakers-%02d.json' % number)
+            need_asr, need_diar = not asr_path.exists(), diar_on and not speakers_path.exists()
+            if need_asr or need_diar:
                 if probes[number]['has_audio']:
                     wav = job_dir / ('part-%02d.wav' % number)
                     if not wav.exists():
                         self._stage(key, 'audio', done / steps, timings, media.extract_audio, video, wav)
-                    self._stage(key, 'asr', (done + 0.5) / steps, timings, _asr, wav, asr_path, self.settings,
-                                synth.name_hints(spec.get('roster') or []))
+                    if need_asr:
+                        self._stage(key, 'asr', (done + 0.4) / steps, timings, _asr, wav, asr_path, self.settings,
+                                    synth.name_hints(spec.get('roster') or []), diar_on)
+                    if need_diar:
+                        try:
+                            self._stage(key, 'speakers', (done + 0.7) / steps, timings, _diar, wav, speakers_path,
+                                        self.settings)
+                        except RuntimeError as exc:   # native crash: no per-student review, the job goes on
+                            media.atomic_json(speakers_path, {'speakers': None,
+                                                              'error': ('diarization_failed:%s' % exc)[:60]})
                     wav.unlink(missing_ok=True)
                 else:
-                    media.atomic_json(asr_path, {'language': None, 'segments': []})
+                    if need_asr:
+                        media.atomic_json(asr_path, {'language': None, 'segments': []})
+                    if need_diar:
+                        media.atomic_json(speakers_path, {'speakers': [], 'error': None})
+            if diar_on:
+                data = media.read_json(speakers_path)
+                speakers[number] = data['speakers'] if data.get('speakers') is not None else (data.get('error') or 'diarization_failed')
             done += 1
             visual_path = job_dir / ('visual-%02d.json' % number)
             if not visual_path.exists():
@@ -304,10 +369,23 @@ class Pipeline:
             result['other_students'] = synth.other_students(spec['others'], spec.get('roster') or [], visuals)
         # Needs Odoo >= edu_review_shadow 17.0.1.7.0, which strips it before validate_report (deploy Odoo first).
         result['spoken_students'] = synth.spoken_students(mentions, parts)
+        # Needs Odoo >= edu_review_shadow 17.0.1.8.0, which strips it before validate_report (deploy Odoo first).
+        student_usage = None
+        if diar_on:
+            if not (job_dir / STUDENT_FILE).exists():
+                try:
+                    self._stage(key, 'students', 0.97, timings, _student_stage, job_dir, spec, parts, speakers,
+                                llm_out['reduced'], self.settings)
+                except RuntimeError as exc:
+                    media.atomic_json(job_dir / STUDENT_FILE,
+                                      {'feedback': {'status': ('error:%s' % exc)[:60], 'students': []}})
+            stored = media.read_json(job_dir / STUDENT_FILE)
+            result['student_feedback'] = stored['feedback']
+            student_usage = stored.get('usage')
         metrics = {'pipeline_version': PIPELINE_VERSION, 'backend': self.settings.synth_backend, 'reduce_backend': self.settings.reduce_backend,
                    'whisper_model': self.settings.whisper_model, 'wall_seconds': round(time.monotonic() - started, 1),
                    'video_seconds': round(total, 1), 'stage_seconds': timings, 'peak_child_rss_mb': peak_rss_mb(),
-                   'llm_usage': llm_out.get('usage')}
+                   'llm_usage': llm_out.get('usage'), 'student_llm_usage': student_usage}
         self.store.update(key, state='done', stage='done', progress=1, result=result, metrics=metrics,
                           error=None, finished=time.time())
         self.store.drop_media(key)  # video/audio/frames go right away; transcript stays until ack or expiry

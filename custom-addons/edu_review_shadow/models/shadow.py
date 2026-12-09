@@ -47,6 +47,7 @@ from odoo.exceptions import UserError
 from odoo.addons.edu_session_review.models.report import validate_report
 
 from .highlight import other_student_rows, split_highlights
+from .student_feedback import apply_student_feedback
 from odoo.addons.edu_video.models.job import parse_drive_url
 
 _logger = logging.getLogger(__name__)
@@ -464,16 +465,19 @@ class ReviewShadow(models.Model):
         """Only the clips go to the target report, and only while it still describes these videos."""
         review = self.target_review_id.sudo()
         durations = {int(k): float(v) for k, v in (self.durations_json or {}).items()}
-        values = {k: v for k, v in split_highlights(self.result_json or {}, durations)[1].items()
-                  if k.startswith('highlight_')}
+        extra = split_highlights(self.result_json or {}, durations)[1]
+        values = {k: v for k, v in extra.items() if k.startswith('highlight_')}
         if not review or review.state != 'done' or review.source_signature != self.source_signature \
                 or review.session_id._review_signature() != self.source_signature:
             note = 'not_attached:review_changed'
-        elif not values.get('highlight_count'):
-            note = 'none'
         else:
-            review.write(values)
-            note = 'attached:%s' % values['highlight_count']
+            if extra.get('_student_feedback'):    # the same run also writes the per-student review
+                apply_student_feedback(review, *extra['_student_feedback'])
+            if not values.get('highlight_count'):
+                note = 'none'
+            else:
+                review.write(values)
+                note = 'attached:%s' % values['highlight_count']
         self.write({'fallback_checked': True, 'fallback_note': note})
 
     def _publish(self):
@@ -513,6 +517,7 @@ class ReviewShadow(models.Model):
         report, clips = split_highlights(data, durations)
         values = validate_report(report, durations, require_v2=True, require_students=bool(self.roster_json),
                                  roster=self.roster_json, planned_minutes=self.planned_minutes)
+        student_feedback = clips.pop('_student_feedback', None)
         values.update(clips)
         model = 'kim-worker/%s' % (((self.metrics_json or {}).get('llm_usage') or {}).get('reduce_model')
                                    or (self.metrics_json or {}).get('reduce_backend') or 'local')
@@ -533,6 +538,8 @@ class ReviewShadow(models.Model):
                     roster_snapshot=self.roster_json or [], planned_minutes=self.planned_minutes,
                     part_ids=parts, state='done', result_json=data, requested_by=self.env.ref('base.user_root').id,
                     finished_at=fields.Datetime.now(), cleanup_pending=False))
+                if student_feedback:
+                    apply_student_feedback(review, *student_feedback)
         except Exception as exc:  # noqa: BLE001 - keep the worker result; a manager decides
             _logger.warning('review worker row %s publish failed: %s', self.id, type(exc).__name__)
             self.error = 'not_published:create_%s' % type(exc).__name__

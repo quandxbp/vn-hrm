@@ -1,0 +1,221 @@
+<odoo>
+    <record id="student_feedback_form" model="ir.ui.view">
+        <field name="name">edu.session.student.feedback.form</field>
+        <field name="model">edu.session.student.feedback</field>
+        <field name="arch" type="xml">
+            <form string="Nhận xét học sinh" create="0">
+                <header>
+                    <button name="action_mark_reviewed" type="object" string="Đánh dấu đã duyệt" class="btn-primary"
+                            invisible="state == 'reviewed'"/>
+                    <button name="action_reset_draft" type="object" string="Trả về nháp" invisible="state != 'reviewed'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="status">
+                        Nhận xét do AI viết từ bản ghi lời nói đã tách giọng; dùng nội bộ. Hãy đọc, sửa nếu cần và
+                        đánh dấu đã duyệt trước khi chia sẻ với phụ huynh. Bản đã duyệt không bị lần chạy AI sau ghi đè.
+                    </div>
+                    <div class="alert alert-warning" role="alert" invisible="sufficient">
+                        Con nói quá ít trong bản ghi (hoặc chưa tách được giọng của con) nên AI không viết nhận xét.
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="student_id" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="session_id" readonly="1"/>
+                            <field name="session_date"/>
+                            <field name="teacher_id"/>
+                            <field name="review_id" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="sufficient" invisible="1"/>
+                            <field name="attribution_label"/>
+                            <field name="stats_text"/>
+                            <field name="reviewed_by" invisible="state != 'reviewed'"/>
+                            <field name="reviewed_at" invisible="state != 'reviewed'"/>
+                        </group>
+                    </group>
+                    <group string="Đánh giá (Tốt / Đạt / Cần cố gắng)">
+                        <group>
+                            <field name="level_participation" readonly="state == 'reviewed'"/>
+                            <field name="level_listening" readonly="state == 'reviewed'"/>
+                        </group>
+                        <group>
+                            <field name="level_speaking" readonly="state == 'reviewed'"/>
+                            <field name="level_vocabulary" readonly="state == 'reviewed'"/>
+                        </group>
+                    </group>
+                    <group string="Nội dung gửi phụ huynh">
+                        <field name="parent_summary" readonly="state == 'reviewed'"/>
+                        <field name="strengths" readonly="state == 'reviewed'"/>
+                        <field name="improvements" readonly="state == 'reviewed'"/>
+                        <field name="home_practice" readonly="state == 'reviewed'"/>
+                        <field name="language_used" readonly="state == 'reviewed'"/>
+                    </group>
+                    <group string="Dẫn chứng trong video (bản AI)" invisible="not evidence_html">
+                        <field name="evidence_html" nolabel="1" colspan="2"/>
+                    </group>
+                    <group string="Số liệu">
+                        <group>
+                            <field name="talk_seconds"/>
+                            <field name="turns"/>
+                            <field name="words"/>
+                        </group>
+                        <group>
+                            <field name="avg_words"/>
+                            <field name="longest_words"/>
+                            <field name="called"/>
+                            <field name="answered"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="student_feedback_tree" model="ir.ui.view">
+        <field name="name">edu.session.student.feedback.tree</field>
+        <field name="model">edu.session.student.feedback</field>
+        <field name="arch" type="xml">
+            <tree create="0" decoration-muted="not sufficient">
+                <field name="sufficient" column_invisible="1"/>
+                <field name="session_date"/>
+                <field name="student_id"/>
+                <field name="teacher_id" optional="show"/>
+                <field name="level_participation" string="Tham gia" widget="badge"
+                       decoration-success="level_participation == 'good'" decoration-warning="level_participation == 'needs_work'"/>
+                <field name="level_listening" string="Nghe hiểu" widget="badge"
+                       decoration-success="level_listening == 'good'" decoration-warning="level_listening == 'needs_work'"/>
+                <field name="level_speaking" string="Nói" widget="badge"
+                       decoration-success="level_speaking == 'good'" decoration-warning="level_speaking == 'needs_work'"/>
+                <field name="level_vocabulary" string="Từ vựng" widget="badge"
+                       decoration-success="level_vocabulary == 'good'" decoration-warning="level_vocabulary == 'needs_work'"/>
+                <field name="parent_summary" optional="show" width="380px"/>
+                <field name="state" widget="badge" decoration-success="state == 'reviewed'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="student_feedback_search" model="ir.ui.view">
+        <field name="name">edu.session.student.feedback.search</field>
+        <field name="model">edu.session.student.feedback</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="student_id"/><field name="teacher_id"/><field name="session_id"/>
+                <filter name="draft" string="Chờ duyệt" domain="[('state', '=', 'draft'), ('sufficient', '=', True)]"/>
+                <filter name="reviewed" string="Đã duyệt" domain="[('state', '=', 'reviewed')]"/>
+                <filter name="needs_work" string="Có tiêu chí cần cố gắng"
+                        domain="['|', '|', '|', ('level_participation', '=', 'needs_work'), ('level_listening', '=', 'needs_work'), ('level_speaking', '=', 'needs_work'), ('level_vocabulary', '=', 'needs_work')]"/>
+                <separator/>
+                <filter name="session_date" string="Ngày học" date="session_date"/>
+                <group expand="0" string="Nhóm theo">
+                    <filter name="group_student" string="Học sinh" context="{'group_by': 'student_id'}"/>
+                    <filter name="group_teacher" string="Giáo viên" context="{'group_by': 'teacher_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_student_feedback" model="ir.actions.act_window">
+        <field name="name">Nhận xét học sinh</field>
+        <field name="res_model">edu.session.student.feedback</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="student_feedback_search"/>
+        <field name="context">{'search_default_draft': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Chưa có nhận xét học sinh.</p>
+            <p>Kim Worker tách giọng giáo viên và học sinh trong video, rồi viết nhận xét cho từng em.
+                Nhận xét cũ chưa có: mở nhận xét AI của buổi học và bấm "Nhận xét học sinh".</p>
+        </field>
+    </record>
+    <menuitem id="menu_student_feedback" name="Nhận xét học sinh" parent="edu_gvnn.menu_edu_report_root"
+              action="action_student_feedback" sequence="15" groups="edu_gvnn.group_edu_manager"/>
+
+    <!-- The per-student list shown inside a report, a session and a student -->
+    <record id="student_feedback_embedded_tree" model="ir.ui.view">
+        <field name="name">edu.session.student.feedback.embedded.tree</field>
+        <field name="model">edu.session.student.feedback</field>
+        <field name="priority">30</field>
+        <field name="arch" type="xml">
+            <tree create="0" delete="0" decoration-muted="not sufficient">
+                <field name="sufficient" column_invisible="1"/>
+                <field name="session_date" optional="hide"/>
+                <field name="student_id"/>
+                <field name="level_participation" string="Tham gia" widget="badge"
+                       decoration-success="level_participation == 'good'" decoration-warning="level_participation == 'needs_work'"/>
+                <field name="level_listening" string="Nghe hiểu" widget="badge"
+                       decoration-success="level_listening == 'good'" decoration-warning="level_listening == 'needs_work'"/>
+                <field name="level_speaking" string="Nói" widget="badge"
+                       decoration-success="level_speaking == 'good'" decoration-warning="level_speaking == 'needs_work'"/>
+                <field name="level_vocabulary" string="Từ vựng" widget="badge"
+                       decoration-success="level_vocabulary == 'good'" decoration-warning="level_vocabulary == 'needs_work'"/>
+                <field name="parent_summary" width="420px"/>
+                <field name="state" widget="badge" decoration-success="state == 'reviewed'"/>
+                <button name="get_formview_action" type="object" string="Mở / duyệt" icon="fa-pencil" class="btn-link"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="review_form_student_feedback" model="ir.ui.view">
+        <field name="name">edu.session.review.form.student.feedback</field>
+        <field name="model">edu.session.review</field>
+        <field name="inherit_id" ref="edu_session_review.review_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_student_feedback" type="object" string="Nhận xét học sinh" icon="fa-child"
+                        invisible="state != 'done'" groups="edu_gvnn.group_edu_manager"
+                        confirm="Kim Worker sẽ tải lại video, tách giọng giáo viên và học sinh, rồi dùng Gemini để viết nhận xét từng học sinh (kèm tìm đoạn nổi bật; khoảng 40–60 phút). Điểm và nhận xét giáo viên giữ nguyên; bản nhận xét học sinh đã duyệt không bị ghi đè. Tiếp tục?"/>
+            </xpath>
+            <xpath expr="//notebook/page[1]" position="before">
+                <page string="Nhận xét học sinh" name="student_feedback" invisible="state != 'done'">
+                    <field name="student_feedback_note" invisible="1"/>
+                    <div class="alert alert-info" role="status" invisible="not student_feedback_note">
+                        <field name="student_feedback_note" nolabel="1"/>
+                    </div>
+                    <field name="student_feedback_ids" nolabel="1" readonly="1"
+                           context="{'tree_view_ref': 'edu_review_shadow.student_feedback_embedded_tree'}"/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="session_student_feedback_page" model="ir.ui.view">
+        <field name="name">edu.session.form.student.feedback</field>
+        <field name="model">edu.session</field>
+        <field name="inherit_id" ref="edu_session_review.session_review_page"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('edu_session_review_actions')]" position="inside">
+                <button name="action_student_feedback" type="object" string="Nhận xét học sinh" icon="fa-child"
+                        class="btn-outline-secondary" invisible="not ai_review_id or ai_review_state != 'done'"
+                        help="Kim Worker tách giọng giáo viên và học sinh rồi viết nhận xét cho từng em."
+                        confirm="Kim Worker sẽ tải lại video, tách giọng giáo viên và học sinh, rồi dùng Gemini để viết nhận xét từng học sinh (kèm tìm đoạn nổi bật; khoảng 40–60 phút). Điểm và nhận xét giáo viên giữ nguyên; bản nhận xét học sinh đã duyệt không bị ghi đè. Tiếp tục?"/>
+            </xpath>
+            <xpath expr="//page[@name='ai_review']" position="after">
+                <page name="ai_student_feedback" string="Nhận xét học sinh" groups="edu_gvnn.group_edu_manager"
+                      invisible="not ai_review_id or ai_review_state != 'done'">
+                    <field name="ai_student_feedback_note" invisible="1"/>
+                    <div class="alert alert-info" role="status" invisible="not ai_student_feedback_note">
+                        <field name="ai_student_feedback_note" nolabel="1"/>
+                    </div>
+                    <field name="ai_student_feedback_ids" nolabel="1" readonly="1"
+                           context="{'tree_view_ref': 'edu_review_shadow.student_feedback_embedded_tree'}"/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="student_form_session_feedback" model="ir.ui.view">
+        <field name="name">edu.student.form.session.feedback</field>
+        <field name="model">edu.student</field>
+        <field name="inherit_id" ref="edu_gvnn.view_edu_student_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Nhận xét buổi học" name="session_feedback" groups="edu_gvnn.group_edu_manager">
+                    <field name="session_feedback_ids" nolabel="1" readonly="1"
+                           context="{'tree_view_ref': 'edu_review_shadow.student_feedback_embedded_tree'}"/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
