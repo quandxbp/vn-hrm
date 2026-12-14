@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Dev105: Start Odoo",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/dev105/Dev-105.ps1", "-Action", "Start"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Dev105: Stop Odoo",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/dev105/Dev-105.ps1", "-Action", "Stop"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Dev105: Status",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/dev105/Dev-105.ps1", "-Action", "Status"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Dev105: Check production SSH (read-only)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/dev105/Test-ProductionSsh.ps1"],
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,4 +1,6 @@
 .env.zalo
+.env.dev105
+/config.dev105/
 /artifacts/
 /import_data/
 /*.xlsx

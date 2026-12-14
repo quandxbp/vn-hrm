@@ -1,0 +1,47 @@
+# Development only on SRV105-QLDA; separate from production and old rollback volumes.
+services:
+  db:
+    image: kimacademy-dev105-postgres:20261110
+    env_file: .env.dev105
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_DB: postgres
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - db-data:/var/lib/postgresql/data/pgdata
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [dev]
+  web:
+    image: kimacademy-dev105-odoo:20261110
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - web-data:/var/lib/odoo
+      - ./config.dev105:/etc/odoo:ro
+      - ./custom-addons:/mnt/extra-addons
+      - ./required-addons:/mnt/enterprise:ro
+    command: ["odoo", "-d", "kimacademy", "--max-cron-threads=0"]
+    networks: [dev]
+  preview:
+    # Docker 20.10 cannot publish ports on an internal-only network.
+    # This relay exposes only the Odoo TCP port; app/DB keep no Internet route.
+    image: kimacademy-dev105-odoo:20261110
+    entrypoint: ["python3", "/opt/dev105/loopback_proxy.py"]
+    depends_on: [web]
+    ports:
+      - "127.0.0.1:8069:8069"
+    volumes:
+      - ./scripts/dev105/loopback_proxy.py:/opt/dev105/loopback_proxy.py:ro
+    networks: [front, dev]
+networks:
+  dev:
+    internal: true
+  front:
+volumes:
+  db-data:
+  web-data:
