@@ -54,9 +54,10 @@ class EduDashboard(models.AbstractModel):
         today = fields.Date.context_today(self)
         year_start = today.replace(month=1, day=1)
         cr.execute("""
-            SELECT COALESCE(SUM(income), 0), COALESCE(SUM(salary), 0), COALESCE(SUM(other_expense), 0)
+            SELECT COALESCE(SUM(income), 0), COALESCE(SUM(salary), 0), COALESCE(SUM(other_expense), 0),
+                   COALESCE(SUM(cash_flow), 0)
               FROM edu_report_finance WHERE date >= %s""", (year_start,))
-        income, salary, expense = cr.fetchone()
+        income, salary, expense, cash_flow = cr.fetchone()
         year, month = today.year, today.month - 11
         if month <= 0:
             year, month = year - 1, month + 12
@@ -83,6 +84,6 @@ class EduDashboard(models.AbstractModel):
         return {
             'year': today.year,
             'income': income, 'cost': salary + expense, 'salary': salary, 'other_expense': expense,
-            'cash_flow': income - salary - expense, 'balance': cr.fetchone()[0],
+            'cash_flow': cash_flow, 'balance': cr.fetchone()[0],
             'months': months, 'years': years,
         }

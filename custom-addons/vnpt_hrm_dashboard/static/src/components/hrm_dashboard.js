@@ -250,7 +250,7 @@ export class OwlGvnnDashboard extends Component {
         const sources = {
             income: ["income"],
             cost: ["salary", "expense"],
-            flow: ["income", "salary", "expense"],
+            flow: ["income", "history", "refund", "salary", "historical_operations", "expense"],
         };
         const labels = { income: "Tiền thu", cost: "Tổng chi", flow: "Dòng tiền sau chi" };
         return this.actionService.doAction({
