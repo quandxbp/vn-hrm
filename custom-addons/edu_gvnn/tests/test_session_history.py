@@ -77,6 +77,16 @@ class TestSessionHistory(TransactionCase):
             lambda value: value.field_id.name == 'class_ids' and classroom.display_name in value.new_value_char))
         self.assertTrue(self.session.message_ids.filtered(lambda message: 'Thêm học viên' in message.body))
 
+    def test_student_can_join_two_classes_without_assigning_a_session_class(self):
+        classrooms = self.env['edu.class'].create([
+            {'name': 'Class History First'}, {'name': 'Class History Second'},
+        ])
+        self.student.class_ids = [fields.Command.set(classrooms.ids)]
+        self.session.attendee_ids = [fields.Command.create({'student_id': self.student.id})]
+        self.assertEqual(self.student.class_ids, classrooms)
+        self.assertTrue(all(self.student in classroom.student_ids for classroom in classrooms))
+        self.assertFalse(self.session.class_ids)
+
     def test_disabled_tracking_and_failed_write_do_not_log(self):
         before = self.session.message_ids
         attendee = self.env['edu.session.attendee'].with_context(tracking_disable=True).create({

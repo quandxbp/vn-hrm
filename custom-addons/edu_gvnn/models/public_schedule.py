@@ -48,56 +48,10 @@ class PublicSchedule(models.AbstractModel):
 
     @api.model
     def _editor(self, token):
-        if not isinstance(token, str) or len(token) != 43:
+        if not isinstance(token, str) or not re.fullmatch(r'(?:[A-Za-z0-9_-]{43}|[0-9a-fA-F]{64})', token):
             return self.env['edu.teacher'].sudo().browse()
         return self.env['edu.teacher'].sudo().search([
             ('schedule_edit_token', '=', token), ('active', '=', True)], limit=1)
-
-    @staticmethod
-    def _attendance_version(session):
-        roster = [(a.id, a.student_id.id, a.present) for a in session.attendee_ids.sorted('id')]
-        return hashlib.sha256(repr(roster).encode()).hexdigest()
-
-    @api.model
-    def _save_attendance(self, token, session_id, absent_ids, original_attendance):
-        teacher = self._editor(token)
-        if not teacher:
-            return 403, 'This editing link is invalid or no longer available.'
-        try:
-            session_id = int(session_id)
-            if not 0 < session_id <= 2147483647:
-                raise ValueError()
-            if not isinstance(absent_ids, (list, tuple)) or len(absent_ids) > 100:
-                raise ValueError()
-            absent = {int(value) for value in absent_ids}
-        except (ValueError, TypeError):
-            return 400, 'Invalid attendance selection.'
-        session = self.env['edu.session'].sudo().search([
-            ('id', '=', session_id), ('teacher_id', '=', teacher.id)], limit=1)
-        if not session:
-            return 404, 'Lesson not found.'
-        self.env.cr.execute('SELECT id FROM edu_session WHERE id = %s FOR UPDATE', [session.id])
-        self.env.cr.execute('SELECT id FROM edu_session_attendee WHERE session_id = %s ORDER BY id FOR UPDATE', [session.id])
-        session.invalidate_recordset(['teacher_id', 'paid', 'state', 'attendee_ids'])
-        attendees = session.attendee_ids
-        attendees.invalidate_recordset(['present', 'student_id'])
-        if session.teacher_id.id != teacher.id:
-            return 404, 'Lesson not found.'
-        if session.paid or session.state == 'cancel':
-            return 409, 'Attendance is locked for this lesson. Contact Kim Academy to make changes.'
-        if not attendees or not absent.issubset(set(attendees.ids)):
-            return 400, 'Select only students listed in this lesson.'
-        if original_attendance != self._attendance_version(session):
-            return 409, 'Attendance has changed since you opened this page. Reload and try again.'
-        try:
-            with self.env.cr.savepoint():
-                for attendee in attendees:
-                    present = attendee.id not in absent
-                    if attendee.present != present:
-                        attendee.write({'present': present})
-        except UserError:
-            return 409, 'Attendance cannot be changed right now. Contact Kim Academy.'
-        return 200, ''
 
     @api.model
     def _save_recording(self, token, session_id, recording, original_recording):
@@ -118,6 +72,10 @@ class PublicSchedule(models.AbstractModel):
         if len(recording) > 2048 or (recording and not self._drive_link(recording)):
             return 400, 'Enter a Google Drive link from drive.google.com or docs.google.com.'
         # Lock before checking the original value, so concurrent edits cannot overwrite each other.
+        try:
+            session._check_week_unlocked()
+        except UserError:
+            return 409, 'This week is locked. Contact Kim Academy to make changes.'
         self.env.cr.execute('SELECT id FROM edu_session WHERE id = %s FOR UPDATE', [session.id])
         session.invalidate_recordset(['google_drive_url', 'teacher_id'])
         if session.teacher_id.id != teacher.id:
@@ -174,6 +132,10 @@ class PublicSchedule(models.AbstractModel):
             ('id', '=', session_id), ('teacher_id', '=', teacher.id)], limit=1)
         if not session:
             return 404, 'Lesson not found.'
+        try:
+            session._check_week_unlocked()
+        except UserError:
+            return 409, 'This week is locked. Contact Kim Academy to make changes.'
         self.env.cr.execute('SELECT id FROM edu_session WHERE id = %s FOR UPDATE', [session.id])
         self.env.cr.execute('SELECT id FROM edu_session_recording_part WHERE session_id = %s ORDER BY id FOR UPDATE', [session.id])
         session.invalidate_recordset(['teacher_id', 'google_drive_url', 'youtube_url', 'recording_part_ids'])
@@ -211,6 +173,21 @@ class PublicSchedule(models.AbstractModel):
     def _time(value):
         minutes = round(value * 60) % 1440
         return '%02d:%02d' % divmod(minutes, 60)
+
+    def _schedule_row_flags(self, session, has_drive, has_youtube, *, include_review_metrics=False):
+        missing_drive = session.state == 'done' and not has_drive
+        return {
+            'state': session.state,
+            'row_class': 'is-cancelled' if session.state == 'cancel' else
+                         'is-missing-video' if missing_drive and not has_youtube else '',
+            'missing_drive': missing_drive,
+            'teaching_note': '',
+            'teaching_note_severity': '',
+        }
+
+    def _schedule_drive_errors(self, sessions):
+        """Return teacher-facing messages keyed by session ID."""
+        return {}
 
     @api.model
     def _get_values(self, teacher_name, week_number=None, editor=None):
@@ -258,13 +235,21 @@ class PublicSchedule(models.AbstractModel):
                                   for week in Week.search([('id', 'in', list(week_ids))], order='number desc')]
         domain = [('teacher_id', '=', teacher.id)]
         domain += [('week_id', '=', selected.id)] if selected else [('date', '>=', start), ('date', '<=', end)]
-        for session in Session.search(domain, order='date, time_start, id'):
+        sessions = Session.search(domain, order='date, time_start, id')
+        drive_errors = self._schedule_drive_errors(sessions)
+        for session in sessions:
             students = [{'name': attendee.student_id.name, 'absent': not attendee.present}
                         for attendee in session.attendee_ids]
             if session.session_type == 'testing':
-                students = [{'name': 'TESTING — ' + ' + '.join(session.class_ids.mapped('name')), 'absent': False}]
+                class_names = ' + '.join(session.class_ids.mapped('name'))
+                students = [{'name': f'TESTING — {class_names}' if class_names else 'TESTING', 'absent': False}]
             if session.extra_participants:
                 students.append({'name': session.extra_participants, 'absent': False})
+            parts = session._recording_parts()
+            recordings = [{'number': part['number'], 'url': url}
+                          for part in parts if (url := self._drive_link(part['drive']))]
+            youtube_recordings = [{'number': part['number'], 'url': url}
+                                  for part in parts if (url := self._youtube_link(part['youtube']))]
             # Only plain, allowlisted values reach the public template: no sudo recordsets.
             values['rows'].append({
                 'week': 'Week %s' % session.week_id.number if session.week_id else values['week_label'],
@@ -272,22 +257,18 @@ class PublicSchedule(models.AbstractModel):
                 'teacher': teacher.name,
                 'time': '%s–%s' % (self._time(session.time_start), self._time(session.time_end))
                         if session.time_start or session.time_end else 'Time not set',
-                'students': students, 'cancelled': session.state == 'cancel',
+                'students': students,
                 'recording': self._drive_link(session.google_drive_url),
-                'recordings': [{'number': part['number'], 'url': self._drive_link(part['drive'])}
-                               for part in session._recording_parts() if self._drive_link(part['drive'])],
-                'youtube_recordings': [{'number': part['number'], 'url': self._youtube_link(part['youtube'])}
-                                       for part in session._recording_parts() if self._youtube_link(part['youtube'])],
+                'recordings': recordings, 'youtube_recordings': youtube_recordings,
+                'drive_errors': drive_errors.get(session.id, []),
+                **self._schedule_row_flags(session, bool(recordings), bool(youtube_recordings),
+                                           include_review_metrics=values['edit_mode']),
             })
             if values['edit_mode']:
                 values['rows'][-1].update(
                     session_id=session.id, original_recording=session.google_drive_url or '',
                     recording_version=self._recording_version(session),
                     recording_parts=[{'id': p['id'], 'number': p['number'], 'url': p['drive']}
-                                     for p in session._recording_parts()],
-                    attendance_locked=session.paid or session.state == 'cancel',
-                    extra_participants=session.extra_participants or '',
-                    original_attendance=self._attendance_version(session),
-                    attendees=[{'id': a.id, 'name': a.student_id.name, 'absent': not a.present}
-                               for a in session.attendee_ids])
+                                     for p in parts],
+                    week_locked=session.week_locked)
         return values

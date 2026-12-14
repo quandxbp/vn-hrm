@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from collections import defaultdict
+from datetime import datetime, time, timedelta
 
 from odoo import api, fields, models
 
@@ -15,6 +16,7 @@ PRIORITY_ACTIONS = {
 
 class EduWeekAlert(models.Model):
     _name = 'edu.week.alert'
+    _inherit = ['edu.currency.mixin']
     _description = 'Cảnh báo tuần'
     _order = 'week_id desc, priority_order, student_id'
 
@@ -30,13 +32,18 @@ class EduWeekAlert(models.Model):
     hours_n2 = fields.Float('Giờ tuần N-2')
     absent_streak = fields.Integer('Số tuần nghỉ liên tiếp')
     absent = fields.Boolean('Nghỉ trong tuần')
+    attendance_status = fields.Selection([
+        ('attended', 'Đã tham gia'), ('absent', 'Đã xác nhận vắng'),
+        ('upcoming', 'Chưa đến lịch'), ('pending', 'Chờ xác nhận'),
+        ('unscheduled', 'Chưa xếp lịch'), ('cancelled', 'Lịch đã hủy'),
+    ], string='Tình trạng tuần', readonly=True)
     absent_3w = fields.Boolean('Nghỉ nhiều tuần liên tiếp')
     suggest_stop = fields.Boolean('Đề xuất ngưng học')
     session_count = fields.Integer('Số buổi trong tuần')
     last_session_date = fields.Date('Buổi gần nhất')
     fee_warning = fields.Selection(
         [('out', 'Hết học phí'), ('low', 'Gần hết học phí')], string='Cảnh báo học phí')
-    balance = fields.Float('Số dư (đ)', digits=(16, 2))
+    balance = fields.Monetary('Số dư')
     remaining_blocks = fields.Float('Buổi còn lại')
     warning_sessions = fields.Integer('Buổi có cảnh báo')
     priority = fields.Selection(
@@ -66,18 +73,37 @@ class EduWeekAlert(models.Model):
     @api.model
     def _generate(self, week):
         """Tạo hoặc cập nhật cảnh báo của `week` cho học viên đang học; giữ nguyên ghi chú liên hệ."""
+        self.env.cr.execute('SELECT pg_advisory_xact_lock(87426, %s)', [week.id])
+        now = fields.Datetime.context_timestamp(
+            self.with_context(tz='Asia/Ho_Chi_Minh'), fields.Datetime.now()).replace(tzinfo=None)
         absent_weeks = int(get_param(self.env, 'absent_weeks', 3))
         stop_weeks = int(get_param(self.env, 'stop_suggest_weeks', 4))
         depth = max(absent_weeks, stop_weeks, 3)
-        numbers = [week.number - i for i in range(depth)]
+        numbers = [week.number - i for i in range(depth + 1)]
         attendees = self.env['edu.session.attendee'].search([
-            ('week_id.number', 'in', numbers), ('present', '=', True),
-            ('session_state', '=', 'done'), ('session_type', '=', 'lesson')])
+            ('week_id.number', 'in', numbers), ('session_type', '=', 'lesson')])
         hours = defaultdict(lambda: defaultdict(float))
+        attendance = defaultdict(lambda: defaultdict(set))
         sessions_n0 = defaultdict(int)
         warnings_n0 = defaultdict(int)
         for att in attendees:
             number = att.week_id.number
+            session = att.session_id
+            states = attendance[att.student_id.id][number]
+            if att.session_state == 'planned':
+                end = datetime.combine(session.date, time.min) + timedelta(
+                    hours=session.time_end, days=int(session.time_end < session.time_start))
+                if session.time_start == session.time_end == 0:
+                    end += timedelta(days=1)
+                states.add('pending' if end <= now else 'upcoming')
+                continue
+            if att.session_state != 'done':
+                states.add('cancelled')
+                continue
+            if not att.present:
+                states.add('absent')
+                continue
+            states.add('attended')
             hours[att.student_id.id][number] += att.charge_hours
             if number == week.number:
                 sessions_n0[att.student_id.id] += 1
@@ -86,12 +112,24 @@ class EduWeekAlert(models.Model):
 
         students = self.env['edu.student'].search([('state', '=', 'studying')])
         existing = {a.student_id.id: a for a in self.search([('week_id', '=', week.id)])}
+        state_order = ('attended', 'pending', 'upcoming', 'absent', 'cancelled')
+        missed_states = {'absent', 'cancelled'}
         for student in students:
             h = hours[student.id]
+            by_week = attendance[student.id]
+            status = next((state for state in state_order if state in by_week[week.number]), 'unscheduled')
+            absent = status == 'absent'
             streak = 0
-            while streak < depth and not h.get(week.number - streak):
-                streak += 1
-            absent = not h.get(week.number)
+            ongoing = week.date_to >= now.date()
+            if status in missed_states or (ongoing and status in ('upcoming', 'pending')):
+                # A confirmed absence can close the pupil's week before Sunday if
+                # there are no pending or upcoming lessons for that pupil.
+                offset = int(ongoing and not absent)
+                for number in numbers[offset:offset + depth]:
+                    states = by_week.get(number)
+                    if not states or not states <= missed_states:
+                        break
+                    streak += 1
             absent_3w = streak >= absent_weeks
             if absent_3w:
                 priority = 'red_now'
@@ -106,6 +144,7 @@ class EduWeekAlert(models.Model):
                 'hours_n1': h.get(week.number - 1, 0.0),
                 'hours_n2': h.get(week.number - 2, 0.0),
                 'absent_streak': streak, 'absent': absent, 'absent_3w': absent_3w,
+                'attendance_status': status,
                 'suggest_stop': streak >= stop_weeks,
                 'session_count': sessions_n0[student.id],
                 'last_session_date': student.last_session_date,
@@ -115,11 +154,22 @@ class EduWeekAlert(models.Model):
             }
             alert = existing.pop(student.id, None)
             if alert:
-                alert.write(vals)
+                changes = {key: value for key, value in vals.items() if alert[key] != value}
+                if changes:
+                    alert.write(changes)
             else:
                 self.create(dict(vals, week_id=week.id, student_id=student.id))
         self.browse([a.id for a in existing.values()]).unlink()
         return self.search([('week_id', '=', week.id)])
+
+    @api.model
+    def web_search_read(self, *args, **kwargs):
+        if self.env.context.get('refresh_current_week_alerts'):
+            self.check_access_rights('read')
+            week = self._default_week()
+            if week and week.date_to >= fields.Date.context_today(self):
+                self.sudo()._generate(week)
+        return super().web_search_read(*args, **kwargs)
 
     @api.model
     def _default_week(self):

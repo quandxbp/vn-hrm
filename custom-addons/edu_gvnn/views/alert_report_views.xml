@@ -5,30 +5,34 @@
         <field name="name">edu.week.alert.tree</field>
         <field name="model">edu.week.alert</field>
         <field name="arch" type="xml">
-            <tree create="0" editable="bottom"
-                  decoration-danger="priority in ('red_now', 'red')" decoration-warning="priority == 'yellow'">
+            <tree create="0" editable="bottom" class="edu_list edu_week_alert_list">
                 <header>
                     <button name="action_open_week_wizard" type="object" display="always" string="Cập nhật cảnh báo tuần" class="btn-primary"/>
                 </header>
-                <field name="student_id" readonly="1"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="absent" column_invisible="1"/>
+                <field name="absent_3w" column_invisible="1"/>
+                <field name="student_state" column_invisible="1"/>
+                <field name="student_id" readonly="1" string="Học viên"/>
+                <field name="priority" readonly="1" widget="edu_alert_priority" string="Ưu tiên"/>
+                <field name="attendance_status" readonly="1"/>
+                <field name="action" readonly="1" widget="edu_alert_reason" string="Lý do / Hướng xử lý"/>
+                <field name="balance" readonly="1" widget="monetary" string="Số dư học phí" decoration-danger="balance &lt;= 0"/>
+                <field name="contacted" string="Đã liên hệ"/>
+                <field name="contact_note" string="Ghi chú liên hệ" placeholder="Nội dung trao đổi, việc cần làm…"/>
+                <field name="week_id" readonly="1" optional="hide"/>
                 <field name="class_ids" widget="many2many_tags" readonly="1" optional="hide"/>
-                <field name="hours_n0" readonly="1"/>
-                <field name="hours_n1" readonly="1"/>
-                <field name="hours_n2" readonly="1"/>
+                <field name="hours_n0" readonly="1" string="Giờ học tuần này" optional="hide"/>
+                <field name="hours_n1" readonly="1" string="Giờ học tuần trước" optional="hide"/>
+                <field name="hours_n2" readonly="1" string="Giờ học 2 tuần trước" optional="hide"/>
                 <field name="absent_streak" readonly="1" optional="hide"/>
                 <field name="session_count" readonly="1" optional="hide"/>
-                <field name="last_session_date" readonly="1"/>
-                <field name="fee_warning" readonly="1"/>
-                <field name="balance" readonly="1"/>
-                <field name="remaining_blocks" readonly="1"/>
+                <field name="last_session_date" readonly="1" optional="hide"/>
+                <field name="fee_warning" readonly="1" optional="hide"/>
+                <field name="remaining_blocks" readonly="1" optional="hide"/>
                 <field name="warning_sessions" readonly="1" optional="hide"/>
-                <field name="suggest_stop" readonly="1"/>
-                <field name="priority" readonly="1"/>
-                <field name="action" readonly="1" optional="hide"/>
-                <field name="contacted"/>
-                <field name="contact_note"/>
-                <field name="student_state" column_invisible="1"/>
-                <button name="action_stop_student" type="object" icon="fa-stop-circle" string="Ngưng học"
+                <field name="suggest_stop" readonly="1" optional="hide"/>
+                <button name="action_stop_student" type="object" icon="fa-stop-circle" string="Ngưng học" class="btn-link"
                         invisible="student_state != 'studying'"
                         confirm="Chuyển học viên sang trạng thái ngưng học?"/>
             </tree>
@@ -42,12 +46,19 @@
             <search>
                 <field name="student_id"/>
                 <field name="week_id"/>
-                <filter name="not_ok" string="Cần xử lý" domain="[('priority', '!=', 'ok')]"/>
-                <filter name="red" string="Ưu tiên đỏ" domain="[('priority', 'in', ('red_now', 'red'))]"/>
-                <filter name="yellow" string="Ưu tiên vàng" domain="[('priority', '=', 'yellow')]"/>
+                <field name="attendance_status"/>
+                <filter name="this_week" string="Tuần hiện tại"
+                        domain="[('week_id.date_from', '&lt;=', context_today().strftime('%Y-%m-%d')),
+                                 ('week_id.date_to', '&gt;=', context_today().strftime('%Y-%m-%d'))]"/>
                 <separator/>
-                <filter name="absent" string="Nghỉ trong tuần" domain="[('absent', '=', True)]"/>
-                <filter name="absent_3w" string="Nghỉ nhiều tuần liên tiếp" domain="[('absent_3w', '=', True)]"/>
+                <filter name="not_ok" string="Cần xử lý" domain="[('priority', '!=', 'ok')]"/>
+                <filter name="red" string="Ưu tiên cao" domain="[('priority', 'in', ('red_now', 'red'))]"/>
+                <filter name="yellow" string="Cần theo dõi" domain="[('priority', '=', 'yellow')]"/>
+                <separator/>
+                <filter name="absent" string="Đã xác nhận vắng" domain="[('absent', '=', True)]"/>
+                <filter name="absent_3w" string="Vắng nhiều tuần liên tiếp" domain="[('absent_3w', '=', True)]"/>
+                <filter name="awaiting_confirmation" string="Chờ xác nhận" domain="[('attendance_status', '=', 'pending')]"/>
+                <filter name="not_scheduled" string="Chưa xếp lịch" domain="[('attendance_status', '=', 'unscheduled')]"/>
                 <filter name="fee_out" string="Hết học phí" domain="[('fee_warning', '=', 'out')]"/>
                 <filter name="fee_low" string="Gần hết học phí" domain="[('fee_warning', '=', 'low')]"/>
                 <filter name="suggest_stop" string="Đề xuất ngưng học" domain="[('suggest_stop', '=', True)]"/>
@@ -60,6 +71,7 @@
         <field name="name">Cảnh báo học viên</field>
         <field name="res_model">edu.week.alert</field>
         <field name="view_mode">tree</field>
+        <field name="context">{'search_default_this_week': 1, 'refresh_current_week_alerts': True}</field>
     </record>
 
     <record id="view_edu_week_alert_wizard_form" model="ir.ui.view">
@@ -124,6 +136,7 @@
         <field name="model">edu.other.expense</field>
         <field name="arch" type="xml">
             <tree class="edu_list" editable="bottom">
+                <field name="currency_id" column_invisible="1"/>
                 <field name="date"/>
                 <field name="name"/>
                 <field name="category_id" options="{'no_create': True}"/>

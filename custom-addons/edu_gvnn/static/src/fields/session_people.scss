@@ -1,3 +1,8 @@
+.edu_session_cancel_popover {
+    width: 280px;
+    max-width: calc(100vw - 24px);
+}
+
 .edu_session_list_content {
     .edu_session_week {
         display: inline-flex;
@@ -21,14 +26,10 @@
             background: mix($color, $o-view-background-color, 7%);
         }
     }
+}
 
-    .o_group_header > th,
-    .o_group_header > td {
-        background: mix($blue, $o-view-background-color, 7%);
-        color: $o-gray-800;
-        border-top: 2px solid mix($blue, $o-view-background-color, 18%);
-    }
-
+.edu_session_list_content,
+.edu_payroll_document_details {
     .edu_student_tags {
         display: flex;
         flex-wrap: wrap;
@@ -68,6 +69,16 @@
         font-size: 10px;
         font-weight: 500;
     }
+}
+
+.edu_session_list_content {
+    .o_group_header > th,
+    .o_group_header > td {
+        background: mix($blue, $o-view-background-color, 7%);
+        color: $o-gray-800;
+        border-top: 2px solid mix($blue, $o-view-background-color, 18%);
+    }
+
     td[name="student_names"], td[name="attendee_ids"] { min-width: 280px; }
 
     .edu_inline_attendees { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
@@ -88,11 +99,53 @@
     }
     .edu_inline_attendee_absent .edu_inline_attendance { color: $o-gray-600; }
     .edu_session_state_toggle {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 28px;
+        max-width: 100%;
+        padding: 5px 8px;
+        border: 1px solid transparent;
+        border-radius: 7px;
+        color: $o-gray-700;
+        background: $o-gray-100;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.4;
         white-space: nowrap;
-        .o-checkbox { margin: 0; }
-        .form-check-label { font-size: 11px; }
-    }
-    .o_list_renderer .o_data_row:not(.o_selected_row) .o_data_cell .edu_session_state_toggle .form-check {
-        pointer-events: auto;
+        vertical-align: middle;
+        transition: border-color .15s ease, box-shadow .15s ease;
+
+        &.edu_state_done {
+            color: mix($o-success, $o-gray-900, 65%);
+            background: mix($o-success, $o-view-background-color, 9%);
+            border-color: mix($o-success, $o-view-background-color, 18%);
+        }
+        &.edu_state_planned {
+            color: mix($blue, $o-gray-900, 70%);
+            background: mix($blue, $o-view-background-color, 7%);
+            border-color: mix($blue, $o-view-background-color, 16%);
+        }
+        &.edu_state_cancel {
+            color: mix($orange, $o-gray-900, 60%);
+            background: mix($orange, $o-view-background-color, 9%);
+            border-color: mix($orange, $o-view-background-color, 18%);
+        }
+        &:not(.edu_state_readonly):hover { border-color: currentColor; }
+        &:focus-within { outline: 2px solid rgba($o-brand-primary, .35); outline-offset: 2px; }
+
+        .edu_state_label { font-size: 11px; line-height: 1.4; }
+        .edu_state_arrow { margin-left: 2px; font-size: 10px; opacity: .65; }
+        > .o_input {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            opacity: 0;
+            cursor: pointer;
+            &:disabled { cursor: default; }
+        }
     }
 }

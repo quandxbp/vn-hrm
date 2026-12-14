@@ -11,7 +11,7 @@ from ..tools import youtube_recording_url
 HEADERS = [
     'NO', 'WEEK', 'DAY OF WEEK', 'DATE', 'MONTH', 'TEACHER',
     'STUDENT 1', 'STUDENT 2', 'STUDENT 3', 'GRADE', 'START TIME ', 'END TIME',
-    'DURATION (MINUTES)', ' (HOUR) FOR STUDENT', ' (HOUR) FOR TEACHER',
+    'THỜI LƯỢNG THAM KHẢO (PHÚT)', 'GIỜ TÍNH CHO HỌC VIÊN', 'GIỜ TÍNH CHO GIÁO VIÊN',
     'VIDEO ON PADLET\nKHUÊ ĐÃ GẮN LINK LÊN PADLET GHI "1"',
     '\nJOINED:"1"\nCANCED:"0"',
     'HOMEWORK  ON PADLET\nGV ĐÃ POST HW GHI 1 \nKHUÊ QUẢN LÝ',
@@ -38,6 +38,8 @@ class EduExportWeekWizard(models.TransientModel):
     def _completion_text(self, session):
         if session.state == 'cancel':
             return 'CANCELED'
+        if session.state == 'planned':
+            return 'PLANNED'
         text = session.completion_note or 'done'
         absent = session.attendee_ids.filtered(lambda a: not a.present)
         if absent:
@@ -113,8 +115,9 @@ class EduExportWeekWizard(models.TransientModel):
         for index, session in enumerate(sessions, start=1):
             row = index
             attendees = session.attendee_ids
+            legacy_classes = ' + '.join(session.class_ids.mapped('name'))
             if session.session_type == 'testing':
-                students = ['TESTING ' + ' + '.join(session.class_ids.mapped('name'))]
+                students = [f'TESTING {legacy_classes}' if legacy_classes else 'TESTING']
             else:
                 students = [a.student_id.name for a in attendees]
             if session.extra_participants:
@@ -128,7 +131,7 @@ class EduExportWeekWizard(models.TransientModel):
             values = [
                 index, session.week_id.number, session.weekday, None, session.date.month,
                 session.teacher_id.name, students[0], students[1], students[2],
-                ' + '.join(session.class_ids.mapped('name')) or 'GVNN', None, None, session.minutes,
+                legacy_classes or 'GVNN', None, None, session.minutes,
                 session.student_hours, session.teacher_hours,
                 '', 1 if session.state == 'done' else 0, '', '',
                 self._weekly_note(session), session.note or '',

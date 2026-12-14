@@ -19,6 +19,58 @@ class TestRecordingParts(TransactionCase):
             self.session.google_drive_url if first is None else first, ids, urls,
             version or self.page._recording_version(self.session))
 
+    def test_video_warning_follows_state_and_only_youtube_links(self):
+        self.assertFalse(self.session.video_warning)
+        self.session.state = 'done'
+        self.assertEqual(self.session.video_warning, 'youtube')
+        self.session.google_drive_url = False
+        self.assertEqual(self.session.video_warning, 'youtube')
+        self.session.youtube_url = 'https://youtu.be/firstvideo1'
+        self.assertFalse(self.session.video_warning)
+        self.session.google_drive_url = 'https://drive.google.com/file/d/part_one_123456/view'
+        self.assertFalse(self.session.video_warning)
+        self.session.write({'state': 'cancel', 'youtube_url': False, 'google_drive_url': False})
+        self.assertFalse(self.session.video_warning)
+        self.session.state = 'done'
+        self.assertEqual(self.session.video_warning, 'youtube')
+        self.session.youtube_url = '   '
+        self.assertEqual(self.session.video_warning, 'youtube')
+
+    def test_video_warning_checks_every_part_and_updates_after_removal(self):
+        self.session.state = 'done'
+        self.session.youtube_url = 'https://youtu.be/firstvideo1'
+        self.assertFalse(self.session.video_warning)
+        part = self.env['edu.session.recording.part'].create({
+            'session_id': self.session.id, 'number': 2, 'google_drive_url': self.url2})
+        self.assertEqual(self.session.video_warning, 'youtube')
+        part.youtube_url = 'https://youtu.be/secondvideo'
+        self.assertFalse(self.session.video_warning)
+        part.youtube_url = False
+        part.unlink()
+        self.assertFalse(self.session.video_warning)
+
+    def test_missing_youtube_filter_matches_highlighted_rows(self):
+        self.session.state = 'done'
+        complete = self.session.copy({'state': 'done', 'youtube_url': 'https://youtu.be/complete123',
+                                      'google_drive_url': False})
+        cancelled = self.session.copy({'state': 'cancel', 'youtube_url': False})
+        whitespace = self.session.copy({'state': 'done', 'youtube_url': ' \t\n '})
+        multipart = self.session.copy({'state': 'done', 'youtube_url': 'https://youtu.be/firstvideo1',
+                                       'google_drive_url': self.session.google_drive_url})
+        part = self.env['edu.session.recording.part'].create({
+            'session_id': multipart.id, 'number': 2, 'google_drive_url': self.url2})
+        candidates = self.session | complete | cancelled | whitespace | multipart
+        scope = [('id', 'in', candidates.ids)]
+        expected = candidates.filtered(lambda session: session.video_warning == 'youtube')
+        model = self.env['edu.session']
+        self.assertEqual(set(expected.ids), {self.session.id, whitespace.id, multipart.id})
+        for operator, value in [('=', 'youtube'), ('!=', False), ('in', ['youtube'])]:
+            self.assertEqual(set(model.search(scope + [('video_warning', operator, value)]).ids), set(expected.ids))
+        self.assertEqual(set(model.search(scope + [('video_warning', '=', False)]).ids), set((candidates - expected).ids))
+        self.assertEqual(set(model.search(scope + [('video_warning', 'not in', ['youtube'])]).ids), set((candidates - expected).ids))
+        part.youtube_url = 'https://youtu.be/secondvideo'
+        self.assertNotIn(multipart, model.search(scope + [('video_warning', '=', 'youtube')]))
+
     def test_save_multiple_parts_and_keep_legacy_first_link(self):
         first = self.session.google_drive_url
         self.assertEqual(self.save(['', ''], [self.url2, self.url3]), (200, ''))

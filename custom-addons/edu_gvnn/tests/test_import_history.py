@@ -82,6 +82,8 @@ class TestImportHistory(TransactionCase):
         testing = sessions.filtered(lambda s: s.session_type == 'testing')
         self.assertEqual(len(testing), 1)
         self.assertFalse(testing.attendee_ids)
+        self.assertFalse(testing.class_ids)
+        self.assertIn('HISTORY CLASS', testing.note)
 
     def test_outlier_week_date_is_reported(self):
         wizard = self.wizard(file=self.workbook([{}, {0: 985010},
@@ -95,3 +97,18 @@ class TestImportHistory(TransactionCase):
             self.wizard(file=self.workbook(sheet='Other')).action_import()
         with self.assertRaisesRegex(UserError, 'Không có buổi học'):
             self.wizard(date_from='2002-01-01').action_import()
+
+    def test_old_hour_columns_are_preserved_as_factors(self):
+        self.wizard(file=self.workbook([{12: 60, 13: 1, 14: 0.5}])).action_import()
+        session = self.imported()
+        self.assertEqual((session.student_hours, session.teacher_hours), (1, 0.5))
+        self.assertEqual(session.teacher_amount, 100000)
+        self.assertEqual(session.attendee_ids.mapped('charge_amount'), [200000, 200000])
+        session.time_end = 23
+        self.assertEqual((session.student_hours, session.teacher_hours), (1, 0.5))
+
+    def test_missing_factor_is_reported_instead_of_silently_charging_zero(self):
+        wizard = self.wizard(file=self.workbook([{13: None}]))
+        wizard.action_import()
+        self.assertFalse(self.imported())
+        self.assertIn('hệ số thu học viên bị trống', wizard.result)

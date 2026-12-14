@@ -28,7 +28,8 @@ class TestCloneWeek(TransactionCase):
             'import_key': 'clone-test-old',
             'attendee_ids': [fields.Command.create({'student_id': self.student.id,
                 'present': False, 'score': 8, 'block_price': 777})]})
-        self.session.write({'paid': True})
+        # A historical locked snapshot may retain an older price; a new week uses the fixed conversion.
+        self.session.write({'teacher_rate': 100000, 'paid': True})
 
     def wizard(self, **values):
         return self.env['edu.clone.week.wizard'].create({
@@ -98,14 +99,23 @@ class TestCloneWeek(TransactionCase):
             second.action_clone()
         self.assertEqual(self.env['edu.session'].search_count([('week_id', '=', first.target_week_id.id)]), 1)
 
-    def test_cancelled_source_is_optional_and_new_lesson_is_done(self):
+    def test_clone_preserves_independent_monetary_factors(self):
+        self.session.with_context(edu_payroll_internal=True).write({
+            'student_hours_base': 1, 'teacher_hours_base': .25,
+            'student_hours': .75, 'teacher_hours': .2,
+            'billing_adjustment_reason': 'Short lesson; next week keeps original plan'})
+        wizard = self.wizard()
+        wizard.action_clone()
+        self.assertEqual((wizard.created_ids.student_hours, wizard.created_ids.teacher_hours), (1, 0.25))
+
+    def test_cancelled_source_is_optional_and_new_lesson_is_planned(self):
         self.session.with_context(edu_payroll_internal=True).write({'state': 'cancel'})
         with self.assertRaises(UserError):
             self.wizard(include_cancelled=False).action_clone()
         wizard = self.wizard()
         self.assertTrue(wizard.include_cancelled)
         wizard.action_clone()
-        self.assertEqual(wizard.created_ids.state, 'done')
+        self.assertEqual(wizard.created_ids.state, 'planned')
 
     def test_same_or_older_target_is_rejected(self):
         with self.assertRaises(UserError):
@@ -142,7 +152,7 @@ class TestCloneWeek(TransactionCase):
         wizard.action_clone()
         self.assertEqual(len(wizard.created_ids), 1)
 
-    def test_testing_lesson_keeps_classes_without_attendees(self):
+    def test_testing_lesson_can_be_cloned_without_classes_or_attendees(self):
         classroom = self.env['edu.class'].create({'name': 'Clone Testing Class'})
         self.env['edu.session'].create({'date': '2035-01-03', 'teacher_id': self.teacher.id,
             'session_type': 'testing', 'time_start': 19, 'time_end': 19.5,
@@ -151,5 +161,5 @@ class TestCloneWeek(TransactionCase):
         wizard.action_clone()
         testing = wizard.created_ids.filtered(lambda s: s.session_type == 'testing')
         self.assertEqual(len(testing), 1)
-        self.assertEqual(testing.class_ids, classroom)
+        self.assertFalse(testing.class_ids)
         self.assertFalse(testing.attendee_ids)

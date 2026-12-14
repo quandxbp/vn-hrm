@@ -1,15 +1,45 @@
 <templates xml:space="preserve">
+    <t t-name="edu_gvnn.SessionCancelButton">
+        <button type="button" class="btn btn-outline-danger btn-sm" t-on-click.stop="onClick">
+            <i class="fa fa-ban me-1" aria-hidden="true"/>Đánh dấu nghỉ
+        </button>
+    </t>
+    <t t-name="edu_gvnn.SessionCancelPopover">
+        <div class="edu_session_cancel_popover p-3" role="dialog" aria-label="Đánh dấu nghỉ" t-on-click.stop="() => {}">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+                <div class="fw-semibold">Có tính tiền cho giáo viên ca này không?</div>
+                <button type="button" class="btn-close flex-shrink-0" aria-label="Hủy"
+                        t-att-disabled="state.saving" t-on-click="props.close"/>
+            </div>
+            <div t-if="props.isTesting" class="small text-muted mt-2">Buổi Testing nghỉ không tính lương.</div>
+            <div t-elif="!props.canPay" class="small text-muted mt-2">Cần có học viên trong lịch để xác định đơn giá.</div>
+            <div t-if="state.invalid" class="small text-danger mt-2" role="alert">Kiểm tra thông tin bắt buộc của buổi học rồi thử lại.</div>
+            <div class="d-flex gap-2 mt-3">
+                <button type="button" class="btn btn-primary btn-sm flex-fill"
+                        t-att-disabled="state.saving" t-on-click="() => this.confirm(false)">Không</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill"
+                        t-att-disabled="state.saving || !props.canPay" t-on-click="() => this.confirm(true)">Có</button>
+            </div>
+        </div>
+    </t>
     <t t-name="edu_gvnn.SessionStateToggleField">
-        <div class="edu_session_state_toggle" t-on-click.stop="() => {}">
-            <CheckBox value="isDone" disabled="props.readonly" onChange.bind="onChange"
-                      className="'o_field_boolean o_boolean_toggle form-switch'">
-                <span t-if="isDone">Đã dạy</span>
-                <span t-else="">Nghỉ buổi học</span>
-            </CheckBox>
+        <div class="edu_session_state_toggle" t-on-click.stop="() => {}"
+             t-att-class="'edu_state_' + (props.record.data[props.name] || 'planned') + (props.readonly ? ' edu_state_readonly' : '')"
+             t-att-title="props.readonly ? 'Không thể chỉnh sửa trạng thái tại dòng này' : 'Bấm để đổi trạng thái'">
+            <i t-att-class="isDone ? 'fa fa-check-circle' : props.record.data[props.name] === 'cancel' ? 'fa fa-minus-circle' : 'fa fa-clock-o'" aria-hidden="true"/>
+            <span class="edu_state_label" aria-hidden="true" t-esc="isDone ? 'Đã dạy' : props.record.data[props.name] === 'cancel' ? 'Nghỉ buổi học' : 'Chưa dạy'"/>
+            <i t-if="!props.readonly" class="fa fa-angle-down edu_state_arrow" aria-hidden="true"/>
+            <select class="o_input" t-att-disabled="props.readonly" aria-label="Trạng thái buổi học"
+                    t-on-change="onChange">
+                <option value="planned" t-att-selected="props.record.data[props.name] === 'planned'">Chưa dạy</option>
+                <option value="done" t-att-selected="isDone">Đã dạy</option>
+                <option value="cancel" t-att-selected="props.record.data[props.name] === 'cancel'">Nghỉ buổi học</option>
+            </select>
         </div>
     </t>
     <t t-name="edu_gvnn.SessionStudentsField">
-        <div t-if="canEditStudents" class="edu_inline_attendees">
+        <span t-if="props.record.data.session_type === 'testing'" class="text-muted fw-semibold">Buổi Testing</span>
+        <div t-elif="canEditStudents" class="edu_inline_attendees">
             <div t-foreach="list.records" t-as="attendee" t-key="attendee.id"
                  class="edu_inline_attendee" t-att-class="{'edu_inline_attendee_absent': !attendee.data.present}">
                 <Many2OneField record="attendee" name="'student_id'" readonly="false"

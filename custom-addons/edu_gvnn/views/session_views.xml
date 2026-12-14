@@ -6,44 +6,68 @@
         <field name="arch" type="xml">
             <tree class="edu_list" js_class="edu_session_list" editable="bottom" expand="1" default_order="week_id asc,date asc,time_start desc,id desc" decoration-muted="state == 'cancel'"
                   decoration-info="session_type == 'testing' and state == 'done'">
+                      <field name="currency_id" column_invisible="1"/>
                 <header>
+                    <button name="action_confirm_taught" type="object" display="always" string="Xác nhận đã dạy"
+                            icon="fa-check" confirm="Xác nhận các buổi Chưa dạy được chọn? Học phí và lương sẽ tính theo điểm danh, hệ số hiện tại; các buổi Nghỉ giữ nguyên."/>
                     <button name="%(action_edu_import_wizard)d" type="action" display="always"
                             string="Nhập lịch sử" icon="fa-upload" class="edu_session_action_file"
                             help="Nhập buổi học quá khứ từ sheet 2.ĐIỂM DANH."
                             groups="edu_gvnn.group_edu_manager"/>
                     <button name="%(action_edu_clone_week_wizard)d" type="action" display="always"
-                            string="Tạo tuần mới" icon="fa-calendar-plus-o"
+                            string="Tạo tuần mới" icon="fa-calendar-plus-o" class="edu_session_action_copy"
                             help="Tạo tuần mới bằng cách sao chép lịch của một tuần trước đó."
+                            groups="edu_gvnn.group_edu_manager"/>
+                    <button name="%(action_edu_clone_day_wizard)d" type="action" display="always"
+                            string="Sao chép ngày" icon="fa-copy" class="edu_session_action_copy"
+                            help="Sao chép lịch của một ngày sang ngày khác trong tuần đích đã có."
+                            groups="edu_gvnn.group_edu_manager"/>
+                    <button name="%(action_edu_clone_session_wizard)d" type="action" display="always"
+                            string="Sao chép buổi" icon="fa-copy" class="edu_session_action_copy"
+                            help="Chọn một buổi trong danh sách để sao chép sang tuần khác."
                             groups="edu_gvnn.group_edu_manager"/>
                     <button name="%(action_edu_export_week_wizard)d" type="action" display="always"
                             string="Xuất điểm danh" icon="fa-file-excel-o" class="edu_session_action_file"
                             help="Xuất điểm danh của tuần đã chọn theo mẫu Weekly."/>
                 </header>
                 <field name="paid" column_invisible="1"/>
-                <field name="week_id" widget="edu_session_week" readonly="1"/>
-                <field name="date" widget="edu_weekday_date_badge" readonly="paid"/>
-                <field name="weekday" widget="edu_weekday_badge"/>
-                <field name="teacher_id" widget="edu_teacher_badge" readonly="paid" options="{'no_open': True}"/>
-                <field name="session_type" optional="hide" readonly="paid"/>
-                <field name="time_start" widget="float_time" readonly="paid"/>
-                <field name="time_end" widget="float_time" readonly="paid"/>
-                <field name="minutes" optional="hide" readonly="paid"/>
-                <field name="class_ids" widget="many2many_tags" readonly="paid"/>
+                <field name="week_locked" column_invisible="1"/>
+                <field name="pay_teacher_when_absent" column_invisible="1"/>
+                <field name="week_id" width="124px" widget="edu_session_week" readonly="1"/>
+                <field name="date" width="104px" widget="edu_weekday_date_badge" readonly="(paid or week_locked)"/>
+                <field name="weekday" width="64px" widget="edu_weekday_badge"/>
+                <field name="teacher_id" width="136px" widget="edu_teacher_badge" readonly="(paid or week_locked)" options="{'no_open': True}"/>
+                <field name="session_type" optional="hide" readonly="(paid or week_locked)"/>
+                <field name="time_start" width="160px" widget="edu_session_time_range" string="Thời gian" readonly="(paid or week_locked)"/>
+                <field name="time_end" column_invisible="1"/>
+                <field name="minutes" optional="hide" readonly="1"/>
+                <field name="student_hours" width="116px" string="Giờ học viên" widget="edu_billing_hours" options="{'amount_field': 'student_amount', 'base_field': 'student_hours_base', 'hours_editor': True}" optional="show" readonly="(paid or week_locked)" groups="edu_gvnn.group_edu_manager"/>
+                <field name="student_hours" width="116px" string="Giờ học viên" widget="edu_billing_hours" options="{'base_field': 'student_hours_base', 'hours_editor': True}" optional="show" readonly="(paid or week_locked)" groups="!edu_gvnn.group_edu_manager"/>
+                <field name="student_amount" optional="hide" readonly="1" groups="edu_gvnn.group_edu_manager"/>
+                <field name="teacher_hours" width="116px" string="Giờ Giáo viên" widget="edu_billing_hours" options="{'amount_field': 'teacher_amount', 'base_field': 'teacher_hours_base', 'teacher_editor': True}" optional="show" readonly="(paid or week_locked)" groups="edu_gvnn.group_edu_manager"/>
+                <field name="teacher_hours" width="116px" string="Giờ Giáo viên" widget="edu_billing_hours" options="{'base_field': 'teacher_hours_base', 'teacher_editor': True}" optional="show" readonly="(paid or week_locked)" groups="!edu_gvnn.group_edu_manager"/>
+                <field name="billing_adjusted" column_invisible="1"/>
+                <field name="billing_adjustment_reason" column_invisible="1"/>
+                <field name="student_hours_adjustment_reason" column_invisible="1"/>
+                <field name="student_hours_base" optional="hide" readonly="1"/>
+                <field name="teacher_hours_base" optional="hide" readonly="1"/>
+                <field name="teacher_rate_type" optional="hide" groups="edu_gvnn.group_edu_manager"/>
+                <field name="teacher_rate" readonly="1" optional="hide" groups="edu_gvnn.group_edu_manager"/>
                 <field name="student_badge_data" column_invisible="1"/>
-                <field name="attendee_ids" widget="edu_session_students" string="Danh sách học viên"
-                       readonly="paid or session_type == 'testing'">
+                <field name="attendee_ids" width="280px" widget="edu_session_students" string="Danh sách học viên"
+                       readonly="(paid or week_locked) or session_type == 'testing'">
                     <tree editable="bottom">
                         <field name="student_id" options="{'no_create': True, 'no_open': True}"/>
                         <field name="present"/>
                     </tree>
                 </field>
-                <field name="google_drive_url" widget="url" optional="hide" readonly="paid"/>
-                <field name="youtube_url" widget="url" optional="hide" readonly="paid"/>
-                <field name="state" widget="edu_session_state_toggle" readonly="paid"/>
-                <field name="warning" widget="badge" decoration-success="warning == 'ok'" decoration-danger="warning != 'ok'"/>
+                <field name="google_drive_url" widget="url" optional="hide" readonly="(paid or week_locked)"/>
+                <field name="youtube_url" widget="url" optional="hide" readonly="(paid or week_locked)"/>
+                <field name="state" width="112px" widget="edu_session_state_toggle" readonly="(paid or week_locked)"/>
+                <field name="warning" width="112px" widget="badge" decoration-success="warning == 'ok'" decoration-danger="warning != 'ok'"/>
                 <field name="paid_hours" optional="hide"/>
                 <field name="teacher_amount" groups="edu_gvnn.group_edu_manager" optional="hide" sum="Tổng"/>
-                <button name="get_formview_action" type="object" string="Chi tiết"
+                <button name="get_formview_action" type="object" help="Xem chi tiết buổi học"
                         icon="fa-external-link" class="btn-link"/>
             </tree>
         </field>
@@ -56,40 +80,49 @@
             <tree class="edu_list" js_class="edu_session_list" editable="bottom" create="0" delete="0"
                   expand="1" default_order="week_id asc,date asc,time_start desc,id desc"
                   decoration-muted="state == 'cancel'">
+                <header>
+                    <button name="action_confirm_taught" type="object" display="always" string="Xác nhận đã dạy"
+                            icon="fa-check" confirm="Xác nhận các buổi Chưa dạy được chọn? Các buổi Nghỉ giữ nguyên."/>
+                </header>
                 <field name="paid" column_invisible="1"/>
+                <field name="week_locked" column_invisible="1"/>
+                <field name="pay_teacher_when_absent" column_invisible="1"/>
                 <field name="google_drive_url" column_invisible="1"/>
                 <field name="youtube_url" column_invisible="1"/>
                 <field name="session_type" column_invisible="1"/>
                 <field name="student_badge_data" column_invisible="1"/>
-                <field name="week_id" widget="edu_session_week" readonly="1"/>
-                <field name="date" widget="edu_weekday_date_badge" readonly="1"/>
-                <field name="weekday" widget="edu_weekday_badge" readonly="1"/>
-                <field name="teacher_id" widget="edu_teacher_badge" readonly="1" options="{'no_open': True}"/>
-                <field name="attendee_ids" widget="edu_session_students" string="Danh sách học viên"
-                       readonly="paid or session_type == 'testing'">
+                <field name="week_id" width="124px" widget="edu_session_week" readonly="1"/>
+                <field name="date" width="104px" widget="edu_weekday_date_badge" readonly="1"/>
+                <field name="weekday" width="64px" widget="edu_weekday_badge" readonly="1"/>
+                <field name="teacher_id" width="136px" widget="edu_teacher_badge" readonly="1" options="{'no_open': True}"/>
+                <field name="time_start" width="160px" widget="edu_session_time_range" string="Thời gian" readonly="(paid or week_locked)"/>
+                <field name="time_end" column_invisible="1"/>
+                <field name="attendee_ids" width="280px" widget="edu_session_students" string="Danh sách học viên"
+                       readonly="(paid or week_locked) or session_type == 'testing'">
                     <tree editable="bottom">
                         <field name="student_id" options="{'no_create': True, 'no_open': True}"/>
                         <field name="present"/>
                     </tree>
                 </field>
-                <field name="state" widget="edu_session_state_toggle" readonly="paid"/>
-                <field name="recording_part_ids" widget="edu_session_video_links" string="Link GG Drive"
-                       readonly="paid" options="{'link_field': 'google_drive_url'}">
+                <field name="state" width="112px" widget="edu_session_state_toggle" readonly="(paid or week_locked)"/>
+                <field name="video_warning" column_invisible="1"/>
+                <field name="recording_part_ids" width="140px" widget="edu_session_video_links" string="GG Drive"
+                       readonly="(paid or week_locked)" options="{'link_field': 'google_drive_url'}">
                     <tree editable="bottom">
                         <field name="number"/>
                         <field name="google_drive_url"/>
                         <field name="youtube_url"/>
                     </tree>
                 </field>
-                <field name="recording_part_ids" widget="edu_session_video_links" string="Link YouTube"
-                       readonly="paid" options="{'link_field': 'youtube_url'}">
+                <field name="recording_part_ids" width="140px" widget="edu_session_video_links" string="Youtube"
+                       readonly="(paid or week_locked)" options="{'link_field': 'youtube_url'}">
                     <tree editable="bottom">
                         <field name="number"/>
                         <field name="google_drive_url"/>
                         <field name="youtube_url"/>
                     </tree>
                 </field>
-                <button name="get_formview_action" type="object" string="Chi tiết"
+                <button name="get_formview_action" type="object" help="Xem chi tiết buổi học"
                         icon="fa-external-link" class="btn-link"/>
             </tree>
         </field>
@@ -99,52 +132,125 @@
         <field name="name">edu.session.form</field>
         <field name="model">edu.session</field>
         <field name="arch" type="xml">
-            <form class="edu_form">
+            <form class="edu_form edu_session_form">
+                <field name="currency_id" invisible="1"/>
+                <field name="paid" invisible="1"/>
+                <field name="week_locked" invisible="1"/>
                 <header>
-                    <button name="action_cancel" type="object" string="Nghỉ buổi học"
-                            invisible="state != 'done'"
-                            confirm="Buổi học này sẽ không trừ học phí học viên và không tính lương giáo viên. Tiếp tục?"/>
-                    <button name="action_restore" type="object" string="Khôi phục" class="btn-primary"
-                            invisible="state != 'cancel'"/>
-                    <field name="state" widget="statusbar" statusbar_visible="done,cancel"/>
+                    <field name="state" widget="statusbar" statusbar_visible="planned,done,cancel" readonly="paid or week_locked"/>
                 </header>
                 <sheet>
-                    <div class="edu_profile_heading">
+                    <div class="alert alert-info" role="status" invisible="not week_locked">
+                        <i class="fa fa-lock me-1"/> Tuần đã khóa. Cần Quản lý mở khóa tuần trước khi chỉnh sửa buổi học.
+                    </div>
+                    <div class="edu_profile_heading edu_session_heading">
                         <span class="edu_profile_icon fa fa-calendar" aria-hidden="true"/>
-                        <div><div class="edu_eyebrow">LỊCH GIẢNG DẠY</div><h1 class="edu_form_title">Thông tin buổi học</h1></div>
+                        <div class="edu_session_heading_text">
+                            <h1 class="edu_form_title">Thông tin buổi học</h1>
+                            <div class="d-flex flex-wrap gap-2 mt-2" role="group" aria-label="Trạng thái buổi học"
+                                 invisible="paid or week_locked">
+                                <button name="action_confirm_taught" type="object" string="Xác nhận đã dạy"
+                                        class="btn-primary btn-sm" invisible="state != 'planned'">
+                                    <i class="fa fa-check me-1" aria-hidden="true"/><span>Xác nhận đã dạy</span>
+                                </button>
+                                <button name="action_set_planned" type="object" string="Chuyển về Chưa dạy"
+                                        class="btn-light btn-sm" invisible="state != 'done'"
+                                        confirm="Chuyển về Chưa dạy và hoàn lại học phí đã ghi nhận của buổi này?">
+                                    <i class="fa fa-undo me-1" aria-hidden="true"/><span>Chuyển về Chưa dạy</span>
+                                </button>
+                                <widget name="edu_session_cancel_button" invisible="not id or state == 'cancel'"/>
+                                <button name="action_restore" type="object" string="Khôi phục lịch"
+                                        class="btn-primary btn-sm" invisible="state != 'cancel'">
+                                    <i class="fa fa-calendar-check-o me-1" aria-hidden="true"/><span>Khôi phục lịch</span>
+                                </button>
+                            </div>
+                        </div>
+                        <span class="edu_session_lock" invisible="not paid"><i class="fa fa-lock" aria-hidden="true"/> Đã chốt lương</span>
                     </div>
-                    <div class="alert alert-warning" role="alert" invisible="warning == 'ok'">
-                        Cảnh báo: <field name="warning" class="oe_inline"/>
+                    <div class="alert alert-warning edu_session_notice" role="alert" invisible="warning == 'ok'">
+                        <i class="fa fa-exclamation-circle me-1" aria-hidden="true"/> Cần kiểm tra: <field name="warning" class="oe_inline"/>
                     </div>
-                    <group>
-                        <group string="Lịch học và giáo viên">
-                            <field name="session_type"/>
-                            <field name="date"/>
-                            <field name="week_id"/>
-                            <field name="weekday"/>
-                            <field name="teacher_id"/>
-                            <field name="class_ids" widget="many2many_tags"
-                                   required="session_type == 'testing'"/>
-                        </group>
-                        <group string="Thời gian buổi học">
-                            <field name="time_start" widget="float_time"/>
-                            <field name="time_end" widget="float_time"/>
-                            <field name="minutes"/>
-                            <field name="student_hours" invisible="session_type == 'testing'"/>
-                            <field name="teacher_hours"/>
-                            <field name="paid_hours"/>
-                        </group>
-                    </group>
+                    <div class="edu_session_summary_grid">
+                        <section class="edu_session_card edu_session_information">
+                            <div class="edu_session_section_title"><i class="fa fa-calendar-o" aria-hidden="true"/><h2>Lịch học</h2></div>
+                            <group col="2">
+                                <field name="date" readonly="paid or week_locked"/>
+                                <field name="week_id" readonly="paid or week_locked"/>
+                                <field name="weekday" widget="edu_weekday_badge"/>
+                                <field name="teacher_id" readonly="paid or week_locked"/>
+                                <field name="session_type" readonly="paid or week_locked"/>
+                            </group>
+                            <div class="edu_session_time_block">
+                                <label for="time_start" string="Khung giờ"/>
+                                <field name="time_start" widget="edu_session_time_range" string="Thời gian" nolabel="1" readonly="paid or week_locked"/>
+                                <field name="time_end" invisible="1"/>
+                            </div>
+                        </section>
+                        <section class="edu_session_card edu_session_billing_card">
+                            <div class="edu_session_section_title">
+                                <i class="fa fa-calculator" aria-hidden="true"/><h2>Giờ tính tiền</h2>
+                                <span class="edu_session_adjusted_tag" invisible="not billing_adjusted">Đã điều chỉnh</span>
+                            </div>
+                            <field name="billing_adjusted" invisible="1"/>
+                            <field name="billing_baseline_origin" invisible="1"/>
+                            <table class="edu_session_factor_table">
+                                <thead><tr><th scope="col">Đối tượng</th><th scope="col">Ban đầu</th><th scope="col">Thực tế</th></tr></thead>
+                                <tbody>
+                                    <tr invisible="session_type == 'testing'">
+                                        <th scope="row">
+                                            <label for="student_hours" string="Học viên"/>
+                                            <small groups="edu_gvnn.group_edu_manager"><field name="student_amount" nolabel="1" readonly="1"/> đ / học viên có mặt</small>
+                                        </th>
+                                        <td>
+                                            <field name="student_hours_base" nolabel="1" force_save="1" readonly="paid or week_locked" groups="edu_gvnn.group_edu_manager"/>
+                                            <field name="student_hours_base" nolabel="1" force_save="1" readonly="1" groups="!edu_gvnn.group_edu_manager"/>
+                                        </td>
+                                        <td class="edu_session_factor_actual"><field name="student_hours" nolabel="1" readonly="paid or week_locked"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">
+                                            <label for="teacher_hours" string="Giáo viên"/>
+                                            <small groups="edu_gvnn.group_edu_manager"><field name="teacher_amount" nolabel="1" readonly="1"/> đ / buổi</small>
+                                        </th>
+                                        <td>
+                                            <field name="teacher_hours_base" nolabel="1" force_save="1" readonly="paid or week_locked" groups="edu_gvnn.group_edu_manager"/>
+                                            <field name="teacher_hours_base" nolabel="1" force_save="1" readonly="1" groups="!edu_gvnn.group_edu_manager"/>
+                                        </td>
+                                        <td class="edu_session_factor_actual"><field name="teacher_hours" nolabel="1" readonly="paid or week_locked"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <div class="edu_session_rate_hint" groups="edu_gvnn.group_edu_manager">
+                                Giá GV: <field name="teacher_rate_type" nolabel="1" readonly="1"/> · <field name="teacher_rate" nolabel="1" readonly="1"/> đ / 1,0
+                            </div>
+                            <div class="edu_session_absence_pay" invisible="session_type == 'testing'">
+                                <field name="pay_teacher_when_absent" readonly="paid or week_locked"/>
+                                <label for="pay_teacher_when_absent"/>
+                            </div>
+                            <p class="text-muted small mt-2 mb-0" invisible="not pay_teacher_when_absent or session_type == 'testing'">Trả theo số học viên trong lịch. Không thu học phí học viên vắng.</p>
+                            <div class="edu_session_adjustment_note">
+                                <label for="student_hours_adjustment_reason"/>
+                                <field name="student_hours_adjustment_reason" nolabel="1" placeholder="Nhập lý do khi sửa giờ học viên…" readonly="paid or week_locked"/>
+                            </div>
+                            <div class="edu_session_adjustment_note">
+                                <label for="billing_adjustment_reason" string="Lý do sửa Giờ giáo viên"/>
+                                <field name="billing_adjustment_reason" nolabel="1" placeholder="Nhập lý do khi sửa giờ giáo viên…" readonly="paid or week_locked"/>
+                            </div>
+                            <span class="edu_session_baseline_hint" invisible="billing_baseline_origin != 'legacy'" title="Giờ ban đầu của dữ liệu cũ được lấy từ hệ số tại thời điểm bổ sung chức năng.">
+                                <i class="fa fa-info-circle" aria-hidden="true"/> Mốc từ dữ liệu cũ
+                            </span>
+                        </section>
+                    </div>
                     <notebook>
                         <page string="Học viên" invisible="session_type == 'testing'">
-                            <field name="attendee_ids">
+                            <field name="attendee_ids" readonly="(paid or week_locked)">
                                 <tree editable="bottom" decoration-muted="not present">
+                                    <field name="currency_id" column_invisible="1"/>
                                     <field name="student_id" options="{'no_create': True}"/>
                                     <field name="present"/>
-                                    <field name="block_price"/>
                                     <field name="score"/>
-                                    <field name="blocks" readonly="1"/>
-                                    <field name="charge_amount" readonly="1" sum="Tổng"/>
+                                    <field name="charge_hours" readonly="1"/>
+                                    <field name="charge_amount" readonly="1" sum="Tổng" groups="edu_gvnn.group_edu_manager"/>
                                     <button name="action_toggle_present" type="object" icon="fa-user-times"
                                             string="Đánh nghỉ" invisible="not present"
                                             class="text-danger"/>
@@ -152,18 +258,18 @@
                                             string="Có mặt" invisible="present" class="text-success"/>
                                 </tree>
                             </field>
-                            <field name="extra_participants" placeholder="Người tham gia khác (không có trong danh sách học viên)"/>
+                            <field name="extra_participants" readonly="(paid or week_locked)" placeholder="Người tham gia khác (không có trong danh sách học viên)"/>
                         </page>
                         <page name="session_videos" string="Video buổi học">
                             <group string="Phần 1" col="2">
-                                <field name="google_drive_url" widget="url" string="Google Drive"
+                                <field name="google_drive_url" widget="url" string="Google Drive" readonly="(paid or week_locked)"
                                        placeholder="https://drive.google.com/file/d/.../view"/>
-                                <field name="youtube_url" widget="url" string="YouTube"
+                                <field name="youtube_url" widget="url" string="YouTube" readonly="(paid or week_locked)"
                                        placeholder="https://youtu.be/..."/>
                             </group>
                             <separator string="Các đoạn bổ sung (Phần 2 trở đi)"/>
                             <div class="text-muted mb-2">Mỗi dòng là một đoạn video, gồm link Google Drive và link YouTube tương ứng.</div>
-                            <field name="recording_part_ids" nolabel="1" class="edu_recording_parts">
+                            <field name="recording_part_ids" nolabel="1" class="edu_recording_parts" readonly="(paid or week_locked)">
                                 <tree editable="bottom">
                                     <field name="number" width="100"/>
                                     <field name="google_drive_url" widget="url" string="Google Drive"/>
@@ -171,18 +277,11 @@
                                 </tree>
                             </field>
                         </page>
-                        <page string="Lương giáo viên" groups="edu_gvnn.group_edu_manager">
-                            <group>
-                                <field name="teacher_rate"/>
-                                <field name="teacher_amount"/>
-                                <field name="paid"/>
-                            </group>
-                        </page>
                         <page string="Ghi chú">
                             <group>
-                                <field name="completion_note"/>
+                                <field name="completion_note" readonly="(paid or week_locked)"/>
                             </group>
-                            <field name="note"/>
+                            <field name="note" readonly="(paid or week_locked)" placeholder="Ghi chú thêm về buổi học…"/>
                         </page>
                     </notebook>
                 </sheet>
@@ -200,19 +299,22 @@
         <field name="arch" type="xml">
             <search>
                 <field name="teacher_id"/>
-                <field name="attendee_ids" string="Học viên" filter_domain="[('attendee_ids.student_id.name', 'ilike', self)]"/>
-                <field name="class_ids"/>
+                <field name="student_ids" string="Học viên" context="{'active_test': False}"/>
                 <field name="week_id"/>
                 <filter name="today" string="Hôm nay" domain="[('date', '=', context_today().strftime('%Y-%m-%d'))]"/>
                 <filter name="this_month" string="Tháng này"
                         domain="[('date', '&gt;=', context_today().strftime('%Y-%m-01'))]"/>
                 <separator/>
                 <filter name="done" string="Đã dạy" domain="[('state', '=', 'done')]"/>
+                <filter name="planned" string="Chưa dạy" domain="[('state', '=', 'planned')]"/>
                 <filter name="cancel" string="Nghỉ buổi học" domain="[('state', '=', 'cancel')]"/>
                 <filter name="lesson" string="Buổi học" domain="[('session_type', '=', 'lesson')]"/>
                 <filter name="testing" string="Buổi testing" domain="[('session_type', '=', 'testing')]"/>
                 <separator/>
                 <filter name="has_warning" string="Có cảnh báo" domain="[('warning', '!=', 'ok')]"/>
+                <separator/>
+                <filter name="missing_youtube" string="Thiếu Youtube"
+                        domain="[('video_warning', '=', 'youtube')]"/>
                 <group expand="0" string="Nhóm theo">
                     <filter name="group_week" string="Tuần" context="{'group_by': 'week_id'}"/>
                     <filter name="group_date" string="Ngày" context="{'group_by': 'date:day'}"/>
@@ -229,14 +331,15 @@
         <field name="name">Buổi học</field>
         <field name="res_model">edu.session</field>
         <field name="view_mode">tree,form</field>
-        <field name="context">{'search_default_group_week': 1}</field>
+        <field name="search_view_id" ref="view_edu_session_search"/>
+        <field name="context">{'search_default_group_week': 1, 'edu_session_tab': 'attendance'}</field>
     </record>
     <record id="action_edu_session_video" model="ir.actions.act_window">
-        <field name="name">Video buổi học</field>
+        <field name="name">Buổi học</field>
         <field name="res_model">edu.session</field>
         <field name="view_mode">tree,form</field>
         <field name="view_id" ref="view_edu_session_video_tree"/>
         <field name="search_view_id" ref="view_edu_session_search"/>
-        <field name="context">{'search_default_group_week': 1}</field>
+        <field name="context">{'search_default_group_week': 1, 'edu_session_tab': 'video'}</field>
     </record>
 </odoo>

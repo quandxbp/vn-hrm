@@ -4,17 +4,74 @@
         <field name="name">edu.week.tree</field>
         <field name="model">edu.week</field>
         <field name="arch" type="xml">
-            <tree class="edu_list" editable="bottom">
-                <field name="number"/>
-                <field name="date_from"/>
-                <field name="date_to"/>
+            <tree class="edu_list">
+                <field name="number" readonly="is_locked"/>
+                <field name="date_from" readonly="is_locked"/>
+                <field name="date_to" readonly="is_locked"/>
+                <field name="session_count"/>
+                <field name="taught_count"/>
+                <field name="cancelled_count"/>
+                <field name="is_locked" widget="boolean_toggle" readonly="1"/>
+                <field name="locked_by" optional="hide"/>
+                <field name="locked_at" optional="hide"/>
+                <button name="action_lock" type="object" string="Khóa tuần" icon="fa-lock"
+                        groups="edu_gvnn.group_edu_manager" invisible="is_locked"
+                        confirm="Khóa tất cả thông tin buổi học trong tuần, kể cả link giáo viên bên ngoài?"/>
+                <button name="action_unlock" type="object" string="Mở khóa" icon="fa-unlock"
+                        groups="edu_gvnn.group_edu_manager" invisible="not is_locked"/>
             </tree>
+        </field>
+    </record>
+
+    <record id="view_edu_week_form" model="ir.ui.view">
+        <field name="name">edu.week.form</field>
+        <field name="model">edu.week</field>
+        <field name="arch" type="xml">
+            <form class="edu_form edu_week_form">
+                <header>
+                    <button name="action_lock" type="object" string="Khóa tuần" icon="fa-lock" class="btn-primary"
+                            groups="edu_gvnn.group_edu_manager" invisible="is_locked or not id"
+                            confirm="Khóa tất cả thông tin buổi học trong tuần, kể cả link giáo viên bên ngoài?"/>
+                    <button name="action_unlock" type="object" string="Mở khóa tuần" icon="fa-unlock"
+                            groups="edu_gvnn.group_edu_manager" invisible="not is_locked"/>
+                    <field name="is_locked" invisible="1"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_sessions" type="object" class="oe_stat_button" icon="fa-calendar" invisible="not id">
+                            <field name="session_count" widget="statinfo" string="Buổi học"/>
+                        </button>
+                    </div>
+                    <div class="edu_week_heading">
+                        <span class="edu_eyebrow">TỔNG QUAN TUẦN HỌC</span>
+                        <h1><field name="name" readonly="1"/></h1>
+                        <span class="badge text-bg-secondary" invisible="is_locked"><i class="fa fa-unlock me-1"/> Đang mở</span>
+                        <span class="badge text-bg-warning" invisible="not is_locked"><i class="fa fa-lock me-1"/> Đã khóa</span>
+                    </div>
+                    <group name="week_information">
+                        <group>
+                            <field name="number" readonly="is_locked"/>
+                            <field name="date_from" readonly="is_locked"/>
+                            <field name="date_to" readonly="is_locked"/>
+                        </group>
+                        <group invisible="not is_locked">
+                            <field name="locked_by" readonly="1"/>
+                            <field name="locked_at" readonly="1"/>
+                        </group>
+                    </group>
+                    <field name="overview" widget="edu_week_overview" nolabel="1" readonly="1"/>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
         </field>
     </record>
 
     <record id="action_edu_week" model="ir.actions.act_window">
         <field name="name">Tuần</field>
         <field name="res_model">edu.week</field>
-        <field name="view_mode">tree</field>
+        <field name="view_mode">tree,form</field>
     </record>
 </odoo>

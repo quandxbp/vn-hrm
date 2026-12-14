@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="edu_gvnn.SessionTimeEditor">
+        <form class="edu_time_editor" t-on-submit.prevent="apply" t-on-click.stop="() => {}">
+            <div class="fw-bold mb-3">Chỉnh thời gian</div>
+            <label class="edu_time_editor_field">
+                <span>Giờ bắt đầu</span>
+                <input class="form-control" type="text" placeholder="08:00" autocomplete="off" t-model="state.start" t-att-disabled="state.saving"/>
+            </label>
+            <label class="edu_time_editor_field">
+                <span>Giờ kết thúc</span>
+                <input class="form-control" type="text" placeholder="08:30" autocomplete="off" t-model="state.end" t-att-disabled="state.saving"/>
+            </label>
+            <div class="edu_time_editor_duration"><i class="fa fa-clock-o me-2"/>Thời lượng: <t t-esc="duration"/></div>
+            <div t-if="state.error" class="alert alert-danger mt-3 mb-0" role="alert" t-esc="state.error"/>
+            <div class="d-flex justify-content-end gap-2 mt-3">
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.saving" t-on-click="props.close">Hủy</button>
+                <button type="submit" class="btn btn-primary" t-att-disabled="state.saving">Áp dụng</button>
+            </div>
+        </form>
+    </t>
+    <t t-name="edu_gvnn.SessionTimeDialog">
+        <Dialog title="'Thời gian buổi học'" size="'sm'" footer="false">
+            <SessionTimeEditor record="props.record" close="props.close"/>
+        </Dialog>
+    </t>
+    <t t-name="edu_gvnn.SessionTimeInput">
+        <input type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="HH:mm" class="o_input edu_time_range_input" t-ref="input" t-att-aria-label="props.label" t-att-title="props.title"/>
+    </t>
+    <t t-name="edu_gvnn.SessionTimeRange">
+        <div class="edu_time_range" t-att-class="{ 'edu_time_range_readonly': readonly }">
+            <button t-if="verticalEditor and !readonly" type="button" class="edu_time_range_picker edu_time_range_edit" t-on-click.stop="openEditor" aria-label="Chỉnh thời gian buổi học" title="Chỉnh giờ bắt đầu và kết thúc">
+                <i class="fa fa-clock-o edu_time_range_icon" aria-hidden="true"/>
+                <span class="edu_time_range_value" t-esc="startText"/>
+                <span class="edu_time_range_arrow">→</span>
+                <span class="edu_time_range_value" t-esc="endText"/>
+                <i class="fa fa-pencil ms-1" aria-hidden="true"/>
+            </button>
+            <div t-else="" class="edu_time_range_picker" role="group" aria-label="Giờ bắt đầu và kết thúc">
+                <i class="fa fa-clock-o edu_time_range_icon" aria-hidden="true"/>
+                <t t-if="readonly">
+                    <span class="edu_time_range_endpoint"><span class="edu_time_range_value" t-esc="startText"/></span>
+                    <span class="edu_time_range_arrow" aria-hidden="true">→</span>
+                    <span class="edu_time_range_endpoint"><span class="edu_time_range_value" t-esc="endText"/></span>
+                </t>
+                <t t-else="">
+                    <span class="edu_time_range_endpoint"><SessionTimeInput record="props.record" name="'time_start'" label="'Giờ bắt đầu (24h)'" title="'Giờ bắt đầu (24h), ví dụ 20:00'"/></span>
+                    <span class="edu_time_range_arrow" aria-hidden="true">→</span>
+                    <span class="edu_time_range_endpoint"><SessionTimeInput record="props.record" name="'time_end'" label="'Giờ kết thúc (24h)'" title="'Giờ kết thúc (24h), ví dụ 20:30'"/></span>
+                </t>
+            </div>
+            <span t-if="hasTime" class="edu_time_range_duration" title="Thời lượng theo giờ bắt đầu/kết thúc; không dùng tính tiền">
+                <t t-esc="durationText"/><t t-if="nextDay"> · +1 ngày</t>
+            </span>
+        </div>
+    </t>
+</templates>

@@ -1,0 +1,25 @@
+.o_field_edu_billing_hours {
+    .edu_billing_hours { display: flex; flex-direction: column; gap: 3px; min-width: 78px; }
+    .edu_billing_hours_value { font-weight: 500; font-variant-numeric: tabular-nums; }
+    .edu_billing_hours_edit {
+        display: inline-flex; align-items: center; gap: 6px; padding: 0;
+        color: inherit; border: 0; background: transparent;
+        i { color: $o-brand-primary; font-size: 11px; }
+        &:hover span { text-decoration: underline; }
+    }
+    .edu_billing_hours_amount {
+        font-size: 11px;
+        line-height: 1.35;
+        color: $o-brand-primary;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+    .o_input { min-width: 0; }
+    .edu_billing_hours_adjusted { color: $warning; font-size: 10px; white-space: nowrap; }
+}
+
+.edu_time_editor.edu_billing_hours_editor {
+    width: unquote("min(300px, calc(100vw - 2rem))");
+
+    strong { font-variant-numeric: tabular-nums; }
+}

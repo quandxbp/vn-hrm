@@ -1,10 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="view_edu_teacher_kanban" model="ir.ui.view">
+        <field name="name">edu.teacher.kanban</field>
+        <field name="model">edu.teacher</field>
+        <field name="arch" type="xml">
+            <kanban class="edu_teacher_kanban" quick_create="false" records_draggable="false">
+                <field name="image_128"/>
+                <field name="active"/>
+                <field name="currency_id" groups="edu_gvnn.group_edu_manager"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <article class="edu_teacher_card oe_kanban_global_click">
+                            <div class="edu_teacher_card_identity">
+                                <div class="edu_teacher_card_avatar">
+                                    <img t-if="record.image_128.raw_value" t-att-src="kanban_image('edu.teacher', 'image_128', record.id.raw_value)" alt="" loading="lazy"/>
+                                    <span t-else="" aria-hidden="true" t-esc="record.name.raw_value.slice(0, 2)"/>
+                                </div>
+                                <div class="edu_teacher_card_name">
+                                    <div class="edu_teacher_card_labels">
+                                        <span t-att-class="record.teacher_type.raw_value === 'direct' ? 'edu_teacher_type is-direct' : 'edu_teacher_type'">
+                                            <field name="teacher_type"/>
+                                        </span>
+                                        <span t-if="!record.active.raw_value" class="edu_teacher_archived">Đã lưu trữ</span>
+                                    </div>
+                                    <h3><field name="name"/></h3>
+                                    <div t-if="record.teaching_title.raw_value || record.code.raw_value" class="edu_teacher_card_metadata">
+                                        <field t-if="record.teaching_title.raw_value" name="teaching_title"/>
+                                        <field t-if="record.code.raw_value" name="code"/>
+                                    </div>
+                                </div>
+                            </div>
+                            <div t-if="record.agency_id.raw_value || record.email.raw_value || record.phone.raw_value" class="edu_teacher_card_contacts">
+                                <div t-if="record.agency_id.raw_value"><i class="fa fa-building-o" aria-label="Agency"/><field name="agency_id"/></div>
+                                <div t-if="record.email.raw_value"><i class="fa fa-envelope-o" aria-label="Email"/><field name="email" widget="email"/></div>
+                                <div t-if="record.phone.raw_value"><i class="fa fa-phone" aria-label="Điện thoại"/><field name="phone" widget="phone"/></div>
+                            </div>
+                            <dl class="edu_teacher_card_rates" groups="edu_gvnn.group_edu_manager" aria-label="Đơn giá giảng dạy hiện tại">
+                                <div><dt>1:1</dt><dd><field name="current_rate" widget="monetary"/></dd></div>
+                                <div><dt>1:2</dt><dd><field name="current_rate_pair" widget="monetary"/></dd></div>
+                                <div><dt>Speaking Test</dt><dd><field name="current_rate_testing" widget="monetary"/></dd></div>
+                            </dl>
+                            <footer class="edu_teacher_card_footer">
+                                <field t-if="record.meeting_url.raw_value" name="meeting_url" widget="url" text="Mở phòng học"/>
+                                <a type="open" class="edu_teacher_card_open">Hồ sơ <i class="fa fa-arrow-right" aria-hidden="true"/></a>
+                            </footer>
+                        </article>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
     <record id="view_edu_teacher_tree" model="ir.ui.view">
         <field name="name">edu.teacher.tree</field>
         <field name="model">edu.teacher</field>
         <field name="arch" type="xml">
             <tree class="edu_list">
+                <field name="currency_id" column_invisible="1"/>
                 <field name="image_128" string="Avatar" widget="image" options="{'size': [40, 40]}" optional="show"/>
                 <field name="name"/>
                 <field name="teaching_title"/>
@@ -12,7 +64,9 @@
                 <field name="code"/>
                 <field name="teacher_type" widget="badge" decoration-info="teacher_type == 'direct'" decoration-warning="teacher_type == 'agency'"/>
                 <field name="agency_id"/>
-                <field name="current_rate" groups="edu_gvnn.group_edu_manager"/>
+                <field name="current_rate" optional="show" groups="edu_gvnn.group_edu_manager"/>
+                <field name="current_rate_pair" optional="show" groups="edu_gvnn.group_edu_manager"/>
+                <field name="current_rate_testing" optional="hide" groups="edu_gvnn.group_edu_manager"/>
             </tree>
         </field>
     </record>
@@ -46,15 +100,21 @@
                             <field name="phone" widget="phone"/>
                             <field name="email" widget="email"/>
                             <field name="active"/>
-                            <field name="current_rate" class="edu_metric" groups="edu_gvnn.group_edu_manager"/>
                         </group>
                     </group>
                     <notebook>
-                        <page string="Lịch sử đơn giá" groups="edu_gvnn.group_edu_manager">
+                        <page string="Đơn giá giảng dạy" groups="edu_gvnn.group_edu_manager">
+                            <p class="text-muted">Đơn giá cho số nhập 1,0. Buổi học tính theo số học viên có mặt:
+                                2 bạn dùng giá 1:2, 1 bạn dùng giá 1:1. Speaking Test dùng giá riêng,
+                                ban đầu bằng giá 1:2 và có thể điều chỉnh độc lập.
+                                Kỳ đã chốt giữ nguyên đơn giá và số tiền.</p>
                             <field name="rate_ids">
                                 <tree editable="bottom">
+                                    <field name="currency_id" column_invisible="1"/>
                                     <field name="date_from"/>
                                     <field name="rate"/>
+                                    <field name="rate_pair"/>
+                                    <field name="rate_testing"/>
                                     <field name="note"/>
                                 </tree>
                             </field>
@@ -92,6 +152,6 @@
     <record id="action_edu_teacher" model="ir.actions.act_window">
         <field name="name">Giáo viên</field>
         <field name="res_model">edu.teacher</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">kanban,tree,form</field>
     </record>
 </odoo>

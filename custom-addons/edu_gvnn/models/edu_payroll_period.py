@@ -4,12 +4,13 @@ from collections import defaultdict
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from ..tools import BILLING_UNIT_AMOUNT
 
 
 class EduPayrollPeriod(models.Model):
     _name = 'edu.payroll.period'
     _description = 'Kỳ lương giáo viên'
-    _inherit = ['mail.thread']
+    _inherit = ['mail.thread', 'edu.currency.mixin']
     _order = 'date_from desc'
 
     name = fields.Char('Kỳ lương', compute='_compute_name', store=True)
@@ -22,8 +23,8 @@ class EduPayrollPeriod(models.Model):
         [('open', 'Đang mở'), ('locked', 'Đã chốt')], string='Trạng thái',
         required=True, default='open', tracking=True)
     line_ids = fields.One2many('edu.payroll.line', 'period_id', 'Chi tiết theo giáo viên')
-    total_hours = fields.Float('Tổng giờ', compute='_compute_totals')
-    total_amount = fields.Float('Tổng lương (đ)', digits=(16, 2), compute='_compute_totals')
+    total_hours = fields.Float('Tổng giờ tính tiền', compute='_compute_totals')
+    total_amount = fields.Monetary('Tổng lương', compute='_compute_totals')
     locked_by = fields.Many2one('res.users', 'Người chốt', readonly=True, copy=False)
     locked_date = fields.Datetime('Thời điểm chốt', readonly=True, copy=False)
 
@@ -76,7 +77,7 @@ class EduPayrollPeriod(models.Model):
                     'amount': sum(paid.mapped('teacher_amount')),
                     'rate_end_month': teacher._get_rate(period.date_to),
                     'warning_count': len(sessions.filtered(
-                        lambda s: s.state == 'done' and s.warning != 'ok')),
+                        lambda s: (s.state == 'done' or s.pay_teacher_when_absent) and s.warning != 'ok')),
                 }
                 line = existing.pop(teacher.id, None)
                 if line:
@@ -94,8 +95,13 @@ class EduPayrollPeriod(models.Model):
         for period in self:
             if period.state == 'locked':
                 continue
+            sessions = period._get_sessions()
+            sessions._update_teacher_rate()
+            if sessions.filtered(lambda s: s.paid_hours > 0 and s.teacher_rate <= 0):
+                raise UserError('Có buổi được tính lương nhưng thiếu đơn giá giáo viên. Hãy cập nhật giá 1:1/1:2 trước khi chốt.')
+            sessions.mapped('attendee_ids').write({'block_price': BILLING_UNIT_AMOUNT * 0.5})
             period.action_compute()
-            period._get_sessions().with_context(edu_payroll_internal=True).write({'paid': True})
+            sessions.with_context(edu_payroll_internal=True).write({'paid': True})
             period.write({'state': 'locked', 'locked_by': self.env.user.id,
                           'locked_date': fields.Datetime.now()})
             period._invalidate_sessions()
@@ -111,6 +117,8 @@ class EduPayrollPeriod(models.Model):
             period._get_sessions().with_context(edu_payroll_internal=True).write({'paid': False})
             period.write({'state': 'open', 'locked_by': False, 'locked_date': False})
             period._invalidate_sessions()
+            period._get_sessions()._update_teacher_rate()
+            period.action_compute()
             period._log('Admin %s đã mở khoá kỳ lương.' % self.env.user.name)
         return True
 

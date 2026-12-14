@@ -1,30 +1,49 @@
 <templates xml:space="preserve">
-    <t t-name="edu_gvnn.SessionVideoLinksField">
-        <div class="edu_session_video_links" t-on-click="onClick">
-            <div class="edu_video_link_part">
-                <span class="text-muted">Phần 1</span>
-                <UrlField t-if="!props.readonly or props.record.data[props.linkField]"
-                          record="props.record" name="props.linkField" readonly="props.readonly"/>
-                <span t-else="" class="text-muted">—</span>
-                <CopyButton t-if="props.record.data[props.linkField]"
-                            content="props.record.data[props.linkField]"
-                            successText.translate="Đã sao chép"
-                            className="'btn-sm py-0 px-1 edu_video_link_copy'"/>
+    <t t-name="edu_gvnn.SessionVideoCopyButton" t-inherit="web.CopyButton" t-inherit-mode="primary">
+        <xpath expr="//button" position="attributes">
+            <attribute name="title">Sao chép link</attribute><attribute name="aria-label">Sao chép link</attribute>
+            <attribute name="t-attf-class">btn btn-light o_clipboard_button {{ props.className || '' }}</attribute>
+        </xpath>
+    </t>
+    <t t-name="edu_gvnn.SessionVideoLinkEditor">
+        <form class="edu_video_link_editor" t-on-submit.prevent="apply">
+            <h6 class="mb-3">Chỉnh link <t t-esc="title"/></h6>
+            <div class="edu_video_link_editor_rows">
+                <label t-foreach="state.rows" t-as="row" t-key="row.number" class="edu_video_link_editor_row">
+                    <span>Phần <t t-esc="row.number"/></span>
+                    <span class="d-flex gap-2">
+                        <input type="url" class="form-control" autocomplete="off" spellcheck="false" placeholder="https://…" t-model="row.value" t-att-disabled="state.saving"/>
+                        <button t-if="row.draft" type="button" class="btn btn-light" title="Bỏ phần chưa lưu" aria-label="Bỏ phần chưa lưu" t-att-disabled="state.saving" t-on-click="() => this.removeDraft(row)"><i class="fa fa-times" aria-hidden="true"/></button>
+                    </span>
+                </label>
             </div>
-            <div t-foreach="parts" t-as="part" t-key="part.id" class="edu_video_link_part">
-                <span class="text-muted">Phần <t t-esc="part.data.number"/></span>
-                <UrlField t-if="!props.readonly or part.data[props.linkField]"
-                          record="part" name="props.linkField" readonly="props.readonly"/>
-                <span t-else="" class="text-muted">—</span>
-                <CopyButton t-if="part.data[props.linkField]"
-                            content="part.data[props.linkField]"
-                            successText.translate="Đã sao chép"
-                            className="'btn-sm py-0 px-1 edu_video_link_copy'"/>
+            <button t-if="props.canAdd" type="button" class="btn btn-link p-0 mt-2" t-att-disabled="state.saving" t-on-click="addPart"><i class="fa fa-plus me-1" aria-hidden="true"/>Thêm phần video</button>
+            <div t-if="state.error" class="alert alert-danger mt-3 mb-0" role="alert" t-esc="state.error"/>
+            <div class="d-flex justify-content-end gap-2 mt-3">
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.saving" t-on-click="props.close">Hủy</button>
+                <button type="submit" class="btn btn-primary" t-att-disabled="state.saving"><t t-if="state.saving">Đang lưu…</t><t t-else="">Lưu</t></button>
             </div>
-            <button t-if="!props.readonly and activeActions.create and props.linkField === 'google_drive_url'"
-                    type="button" class="btn btn-link p-0 mt-1" t-on-click.stop="addPart">
-                <i class="fa fa-plus me-1"/>Thêm phần video
+        </form>
+    </t>
+    <t t-name="edu_gvnn.SessionVideoLinkDialog">
+        <Dialog title="'Link video buổi học'" size="'sm'" footer="false"><SessionVideoLinkEditor record="props.record" linkField="props.linkField" canAdd="props.canAdd" close="props.close"/></Dialog>
+    </t>
+    <t t-name="edu_gvnn.SessionVideoLinkPart">
+        <div class="edu_video_link_part">
+            <button type="button" class="edu_video_link_value" t-att-disabled="!editable" t-att-title="editable ? 'Chỉnh link video' : 'Buổi học đã khóa'" t-on-click.stop="openEditor">
+                <span class="edu_video_link_status" t-att-class="hasLink ? 'edu_video_link_present' : 'text-muted'"><i t-if="hasLink" class="fa fa-check-circle" aria-hidden="true"/><span t-esc="hasLink ? 'Đã có link' : 'Chưa có link'"/></span>
+                <small class="edu_video_link_caption">Phần <t t-esc="partNumber"/><t t-if="editable"> · <i class="fa fa-pencil" aria-hidden="true"/> Sửa</t></small>
             </button>
+            <div t-if="hasLink" class="edu_video_link_actions">
+                <span class="edu_video_link_open" title="Mở video trong tab mới" t-on-click.stop="() => {}"><UrlField record="linkRecord" name="props.linkField" readonly="true" text="'↗'"/></span>
+                <CopyButton content="linkRecord.data[props.linkField]" successText.translate="Đã sao chép" className="'edu_video_link_copy'"/>
+            </div>
+        </div>
+    </t>
+    <t t-name="edu_gvnn.SessionVideoLinksField">
+        <div class="edu_session_video_links" t-on-click.stop="() => {}">
+            <t t-call="edu_gvnn.SessionVideoLinkPart"><t t-set="linkRecord" t-value="props.record"/><t t-set="partNumber" t-value="1"/><t t-set="hasLink" t-value="props.record.data[props.linkField]"/></t>
+            <t t-foreach="parts" t-as="part" t-key="part.id" t-call="edu_gvnn.SessionVideoLinkPart"><t t-set="linkRecord" t-value="part"/><t t-set="partNumber" t-value="part.data.number"/><t t-set="hasLink" t-value="part.data[props.linkField]"/></t>
         </div>
     </t>
 </templates>

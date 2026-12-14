@@ -1,31 +1,98 @@
 /** @odoo-module **/
 
-import { Component } from "@odoo/owl";
+import { Component, useState } from "@odoo/owl";
+import { usePopover } from "@web/core/popover/popover_hook";
 import { registry } from "@web/core/registry";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 import { X2ManyField, x2ManyField } from "@web/views/fields/x2many/x2many_field";
 import { Many2OneField } from "@web/views/fields/many2one/many2one_field";
 import { CheckBox } from "@web/core/checkbox/checkbox";
 
+class SessionCancelPopover extends Component {
+    static template = "edu_gvnn.SessionCancelPopover";
+    static props = { canPay: Boolean, isTesting: Boolean, onConfirm: Function, close: Function };
+
+    setup() {
+        this.state = useState({ saving: false, invalid: false });
+    }
+
+    async confirm(payTeacher) {
+        if (this.state.saving || (payTeacher && !this.props.canPay)) return;
+        this.state.saving = true;
+        this.state.invalid = false;
+        try {
+            const saved = await this.props.onConfirm({ state: "cancel", pay_teacher_when_absent: payTeacher });
+            if (saved === false) this.state.invalid = true;
+            else this.props.close();
+        } finally {
+            this.state.saving = false;
+        }
+    }
+}
+
+function useSessionCancelPopover() {
+    const popover = usePopover(SessionCancelPopover, { position: "bottom-start" });
+    return (anchor, record, onConfirm) => {
+        const isTesting = record.data.session_type === "testing";
+        popover.open(anchor, {
+            isTesting,
+            canPay: !isTesting && Boolean(record.data.attendee_ids?.records.length),
+            onConfirm,
+            close: () => popover.close(),
+        });
+    };
+}
+
+class SessionCancelButton extends Component {
+    static template = "edu_gvnn.SessionCancelButton";
+    static props = { record: Object, readonly: Boolean };
+
+    setup() {
+        this.openCancelPopover = useSessionCancelPopover();
+    }
+
+    onClick(event) {
+        const { record } = this.props;
+        this.openCancelPopover(event.currentTarget, record, (values) => record.update(values, { save: true }));
+    }
+}
+
 class SessionStateToggleField extends Component {
     static template = "edu_gvnn.SessionStateToggleField";
     static props = { ...standardFieldProps };
     static components = { CheckBox };
 
+    setup() {
+        this.openCancelPopover = useSessionCancelPopover();
+    }
+
     get isDone() {
         return this.props.record.data[this.props.name] === "done";
     }
 
-    async onChange(isDone) {
+    async onChange(event) {
         if (this.props.readonly) return;
+        const state = event.target.value;
+        const original = this.props.record;
+        if (state === "cancel") {
+            // Keep the selection unchanged until the user chooses how to handle pay.
+            event.target.value = original.data.state;
+            this.openCancelPopover(event.currentTarget, original, (values) => this.updateState(values, true));
+            return;
+        }
+        await this.updateState({ [this.props.name]: state }, false);
+    }
+
+    async updateState(values, save) {
         const original = this.props.record;
         const list = original.model.root;
-        if (!original.isInEdition && !(await list.enterEditMode(original))) return;
+        if (!original.isInEdition && !(await list.enterEditMode(original))) return false;
         // Entering edit mode rebuilds record instances, so use the list's current record.
         const record = list.editedRecord;
         if (record && record.resId === original.resId) {
-            await record.update({ [this.props.name]: isDone ? "done" : "cancel" });
+            return record.update(values, { save });
         }
+        return false;
     }
 }
 
@@ -111,3 +178,4 @@ registry.category("fields").add("edu_session_state_toggle", {
     supportedTypes: ["selection"],
     extractProps: (fieldInfo, dynamicInfo) => ({ readonly: dynamicInfo.readonly }),
 });
+registry.category("view_widgets").add("edu_session_cancel_button", { component: SessionCancelButton });

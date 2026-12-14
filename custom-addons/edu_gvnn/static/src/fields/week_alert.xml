@@ -1,0 +1,6 @@
+<templates xml:space="preserve">
+    <t t-name="edu_gvnn.AlertPriority"><span t-att-class="'edu_alert_priority edu_alert_priority_' + priority.tone"><i t-att-class="'fa ' + priority.icon" aria-hidden="true"/><span t-esc="priority.label"/></span></t>
+    <t t-name="edu_gvnn.AlertReason">
+        <div class="edu_alert_reason"><div class="edu_alert_tags"><span t-foreach="reasons" t-as="reason" t-key="reason.key" t-att-class="'edu_alert_tag edu_alert_tag_' + reason.tone"><i t-att-class="'fa ' + reason.icon" aria-hidden="true"/><t t-esc="reason.label"/></span><span t-if="!reasons.length" class="edu_alert_clear"><i class="fa fa-check-circle me-1" aria-hidden="true"/>Chưa có cảnh báo</span></div><small t-if="props.record.data[props.name]" t-esc="props.record.data[props.name]"/></div>
+    </t>
+</templates>

@@ -13,6 +13,7 @@ class TestPublicSchedule(TransactionCase):
         self.week = self.env['edu.week'].create({
             'number': 99875, 'date_from': '2041-01-07', 'date_to': '2041-01-13'})
         self.teacher = self.env['edu.teacher'].create({'name': 'Public Zahra'})
+        self.env['edu.teacher.rate'].create({'teacher_id':self.teacher.id,'date_from':'2041-01-01','rate':123456})
         self.other = self.env['edu.teacher'].create({'name': 'Public Other Teacher'})
         self.student = self.env['edu.student'].create({'name_vi': 'Public Student', 'name_en': 'Alex'})
         self.session = self.env['edu.session'].create({
@@ -35,7 +36,10 @@ class TestPublicSchedule(TransactionCase):
         self.assertEqual(data['status'], 200)
         self.assertEqual(len(data['rows']), 1)
         row = data['rows'][0]
-        self.assertEqual(set(row), {'week', 'date', 'weekday', 'teacher', 'time', 'students', 'cancelled', 'recording', 'recordings', 'youtube_recordings'})
+        self.assertEqual(set(row), {'week', 'date', 'weekday', 'teacher', 'time', 'students',
+                                   'recording', 'recordings', 'youtube_recordings',
+                                   'state', 'row_class', 'missing_drive', 'teaching_note', 'teaching_note_severity',
+                                   'drive_errors'})
         self.assertEqual(row['time'], '17:30–18:00')
         self.assertEqual(row['recording'], self.session.google_drive_url)
         self.assertEqual(row['students'][0]['name'], self.student.name)
@@ -93,9 +97,27 @@ class TestPublicSchedule(TransactionCase):
         self.session.write({'state': 'cancel', 'time_start': 0, 'time_end': 0})
         self.session.attendee_ids.present = False
         row = self.values()['rows'][0]
-        self.assertTrue(row['cancelled'])
+        self.assertEqual(row['state'], 'cancel')
+        self.assertEqual(row['row_class'], 'is-cancelled')
+        self.assertFalse(row['missing_drive'])
         self.assertTrue(row['students'][0]['absent'])
         self.assertEqual(row['time'], 'Time not set')
+
+    def test_missing_video_and_missing_drive_match_on_both_schedule_links(self):
+        self.session.write({'google_drive_url': False, 'youtube_url': False})
+        for state, youtube, expected_class, missing_drive in (
+            ('planned', False, '', False),
+            ('done', False, 'is-missing-video', True),
+            ('done', 'https://youtu.be/aBcDeFgH123', '', True),
+            ('cancel', False, 'is-cancelled', False),
+        ):
+            self.session.write({'state': state, 'youtube_url': youtube})
+            for editor in (None, self.teacher):
+                with self.subTest(state=state, youtube=youtube, editor=bool(editor)):
+                    row = self.values(editor=editor)['rows'][0]
+                    self.assertEqual(row['state'], state)
+                    self.assertEqual(row['row_class'], expected_class)
+                    self.assertEqual(row['missing_drive'], missing_drive)
 
     def test_teacher_has_a_shareable_url(self):
         self.assertIn('/weekly-schedule?teacher=public+zahra', self.teacher.public_schedule_url)
@@ -113,6 +135,15 @@ class TestPublicSchedule(TransactionCase):
         self.assertEqual([row['session_id'] for row in data['rows']], [self.session.id])
         self.teacher.active = False
         self.assertFalse(self.page._editor(token))
+
+    def test_existing_hex_edit_link_still_works(self):
+        legacy_token = 'ab' * 32
+        self.teacher.sudo().write({'schedule_edit_token': legacy_token})
+        self.assertEqual(self.page._editor(legacy_token), self.teacher)
+        self.assertTrue(self.values(editor=self.page._editor(legacy_token))['edit_mode'])
+        self.assertFalse(self.page._editor('cd' * 32))
+        self.teacher.active = False
+        self.assertFalse(self.page._editor(legacy_token))
 
     def test_recording_updates_are_authorized_validated_and_detect_stale_edits(self):
         self.session.youtube_url = False
@@ -144,59 +175,6 @@ class TestPublicSchedule(TransactionCase):
         self.assertTrue(self.session.paid)
         self.assertEqual(self.session.teacher_rate, 123456)
 
-    def test_teacher_can_mark_absent_and_restore_present(self):
-        attendee = self.session.attendee_ids
-        self.session.write({'state': 'done', 'student_hours': 0.5, 'teacher_hours': 0.5})
-        version = self.page._attendance_version(self.session)
-        save = self.page._save_attendance
-        token = self.teacher.schedule_edit_token
-        self.assertGreater(attendee.charge_amount, 0)
-        self.assertEqual(save(token, self.session.id, [str(attendee.id)], version), (200, ''))
-        self.assertFalse(attendee.present)
-        self.assertEqual(attendee.charge_amount, 0)
-        self.assertEqual(self.session.paid_hours, 0)
-        self.assertTrue(self.values()['rows'][0]['students'][0]['absent'])
-        version = self.page._attendance_version(self.session)
-        self.assertEqual(save(token, self.session.id, [], version), (200, ''))
-        self.assertTrue(attendee.present)
-        self.assertGreater(attendee.charge_amount, 0)
-        self.assertEqual(self.session.paid_hours, 0.5)
-
-    def test_attendance_rejects_other_teachers_and_unrelated_attendees(self):
-        version = self.page._attendance_version(self.session)
-        save = self.page._save_attendance
-        self.assertEqual(save('invalid', self.session.id, [], version)[0], 403)
-        self.assertEqual(save(self.other.schedule_edit_token, self.session.id, [], version)[0], 404)
-        foreign_session = self.env['edu.session'].search([('teacher_id', '=', self.other.id)], limit=1)
-        foreign = self.env['edu.session.attendee'].create({'session_id': foreign_session.id, 'student_id': self.student.id})
-        for absent in ([str(foreign.id)], ['bad'], ['-1'], None):
-            self.assertEqual(save(self.teacher.schedule_edit_token, self.session.id, absent, version)[0], 400)
-        self.assertTrue(self.session.attendee_ids.present)
-        self.assertTrue(foreign.present)
-
-    def test_attendance_rejects_stale_roster_or_status(self):
-        version = self.page._attendance_version(self.session)
-        self.session.attendee_ids.present = False
-        save = self.page._save_attendance
-        self.assertEqual(save(self.teacher.schedule_edit_token, self.session.id, [], version)[0], 409)
-        self.assertFalse(self.session.attendee_ids.present)
-        version = self.page._attendance_version(self.session)
-        student = self.env['edu.student'].create({'name_vi': 'New Roster Student'})
-        self.env['edu.session.attendee'].create({'session_id': self.session.id, 'student_id': student.id})
-        self.assertEqual(save(self.teacher.schedule_edit_token, self.session.id, [], version)[0], 409)
-
-    def test_attendance_preserves_payroll_and_cancel_locks(self):
-        save = self.page._save_attendance
-        absent = [str(self.session.attendee_ids.id)]
-        self.session.with_context(edu_payroll_internal=True).write({'paid': True})
-        self.assertEqual(save(self.teacher.schedule_edit_token, self.session.id, absent,
-                              self.page._attendance_version(self.session))[0], 409)
-        self.session.with_context(edu_payroll_internal=True).write({'paid': False, 'state': 'cancel'})
-        self.assertEqual(save(self.teacher.schedule_edit_token, self.session.id, absent,
-                              self.page._attendance_version(self.session))[0], 409)
-        self.assertTrue(self.session.attendee_ids.present)
-
-
 @tagged('post_install', '-at_install')
 class TestPublicScheduleHttp(HttpCase):
     def test_ajax_saves_return_json_and_refresh_concurrency_values(self):
@@ -205,24 +183,15 @@ class TestPublicScheduleHttp(HttpCase):
         teacher = self.env['edu.teacher'].create({'name': 'Ajax Http Teacher'})
         student = self.env['edu.student'].create({'name_vi': 'Ajax Student'})
         session = self.env['edu.session'].create({'date': '2047-01-02', 'teacher_id': teacher.id,
-            'attendee_ids': [(0, 0, {'student_id': student.id})]})
+            'state': 'done', 'attendee_ids': [(0, 0, {'student_id': student.id})]})
         self.authenticate(None, None)
         path = '/weekly-schedule/edit/' + teacher.schedule_edit_token
         response = self.url_open(path + '?week=' + str(week.number))
         tree = html.fromstring(response.content)
+        self.assertTrue(tree.xpath('//article[contains(@class,"is-missing-video")]'))
+        self.assertTrue(tree.xpath('//span[@data-state="done"]'))
+        self.assertTrue(tree.xpath('//span[contains(@class,"note-missing-drive") and not(@hidden)]'))
         headers = {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}
-        form = tree.xpath('//form[@class="attendance-form"]')[0]
-        data = {el.get('name'): el.get('value', '') for el in form.xpath('.//input[@type="hidden"]')}
-        data['absent'] = str(session.attendee_ids.id)
-        response = self.url_open('/weekly-schedule/attendance', data=data, headers=headers)
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json()['success'])
-        self.assertNotEqual(response.json()['original_attendance'], data['original_attendance'])
-        self.assertEqual(response.headers['Cache-Control'], 'no-store')
-        self.assertEqual(self.url_open('/weekly-schedule/attendance', data=data, headers=headers).status_code, 409)
-        data['original_attendance'] = response.json()['original_attendance']
-        data.pop('absent')
-        self.assertTrue(self.url_open('/weekly-schedule/attendance', data=data, headers=headers).json()['success'])
         form = tree.xpath('//form[@class="recording-form"]')[0]
         data = {el.get('name'): el.get('value', '') for el in form.xpath('.//input')}
         data.pop('multipart', None)
@@ -230,43 +199,45 @@ class TestPublicScheduleHttp(HttpCase):
         response = self.url_open('/weekly-schedule/recording', data=data, headers=headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['recording'], data['recording'])
+        self.assertFalse(response.json()['row_flags']['missing_drive'])
+        self.assertEqual(response.json()['row_flags']['row_class'], '')
         self.assertEqual(self.url_open('/weekly-schedule/recording', data=data, headers=headers).status_code, 409)
         data['original_recording'] = response.json()['recording']
         data['recording'] = ''
-        self.assertTrue(self.url_open('/weekly-schedule/recording', data=data, headers=headers).json()['success'])
+        flags = self.url_open('/weekly-schedule/recording', data=data, headers=headers).json()['row_flags']
+        self.assertTrue(flags['missing_drive'])
+        self.assertEqual(flags['row_class'], 'is-missing-video')
         data['edit_token'] = 'invalid'
         response = self.url_open('/weekly-schedule/recording', data=data, headers=headers)
         self.assertEqual(response.status_code, 403)
         self.assertFalse(response.json()['success'])
 
-    def test_anonymous_teacher_can_save_attendance(self):
+    def test_teacher_attendance_is_read_only_even_for_old_tabs(self):
         week = self.env['edu.week'].create({
             'number': 99878, 'date_from': '2046-01-01', 'date_to': '2046-01-07'})
         teacher = self.env['edu.teacher'].create({'name': 'Attendance Http Teacher'})
         students = self.env['edu.student'].create([{'name_vi': 'Attendance Alice'}, {'name_vi': 'Attendance Bob'}])
         session = self.env['edu.session'].create({'date': '2046-01-02', 'teacher_id': teacher.id,
             'attendee_ids': [(0, 0, {'student_id': student.id}) for student in students]})
+        present, absent = session.attendee_ids
+        absent.present = False
         self.authenticate(None, None)
         path = '/weekly-schedule/edit/' + teacher.schedule_edit_token + '?week=' + str(week.number)
         response = self.url_open(path)
-        form = html.fromstring(response.content).xpath('//form[@class="attendance-form"]')[0]
-        payload = {el.get('name'): el.get('value', '') for el in form.xpath('.//input[@type="hidden"]')}
-        payload['absent'] = [str(a.id) for a in session.attendee_ids]
-        self.assertEqual(self.url_open('/weekly-schedule/attendance', data={
-            k: v for k, v in payload.items() if k != 'csrf_token'}).status_code, 400)
-        response = self.url_open('/weekly-schedule/attendance', data=payload)
         self.assertEqual(response.status_code, 200)
-        self.assertIn('Attendance saved successfully.', response.text)
-        session.attendee_ids.invalidate_recordset()
-        self.assertFalse(any(session.attendee_ids.mapped('present')))
-        self.assertEqual(self.url_open('/weekly-schedule/attendance', data=payload).status_code, 409)
-        response = self.url_open(path)
-        form = html.fromstring(response.content).xpath('//form[@class="attendance-form"]')[0]
-        payload = {el.get('name'): el.get('value', '') for el in form.xpath('.//input[@type="hidden"]')}
-        response = self.url_open('/weekly-schedule/attendance', data=payload)
-        self.assertEqual(response.status_code, 200)
-        session.attendee_ids.invalidate_recordset()
-        self.assertTrue(all(session.attendee_ids.mapped('present')))
+        tree = html.fromstring(response.content)
+        self.assertFalse(tree.xpath('//input[@name="absent"]'))
+        self.assertIn(absent.student_id.name, tree.xpath('//span[@class="student absent"]')[0].text_content())
+        data = {field.get('name'): field.get('value', '') for field in
+                tree.xpath('//form[@class="recording-form"]//input[@type="hidden"]')}
+        data['absent'] = str(present.id)
+        response = self.url_open('/weekly-schedule/attendance', data=data,
+                                 headers={'X-Requested-With': 'XMLHttpRequest'})
+        self.assertEqual(response.status_code, 403)
+        self.assertIn('Attendance is managed by Kim Academy', response.json()['message'])
+        session.attendee_ids.invalidate_recordset(['present'])
+        self.assertTrue(present.present)
+        self.assertFalse(absent.present)
 
     def test_anonymous_html_has_only_basic_schedule_data(self):
         week = self.env['edu.week'].create({
@@ -288,6 +259,7 @@ class TestPublicScheduleHttp(HttpCase):
         self.assertIn('lang="en"', response.text)
         self.assertIn('Select week', response.text)
         self.assertNotIn('recording-form', response.text)
+        self.assertNotIn('id="schedule-drive-notices"', response.text)
         self.assertNotIn(teacher.schedule_edit_token, response.text)
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
         self.assertEqual(response.headers['X-Robots-Tag'], 'noindex, nofollow')
@@ -303,7 +275,14 @@ class TestPublicScheduleHttp(HttpCase):
         path = '/weekly-schedule/edit/' + teacher.schedule_edit_token
         response = self.url_open(path + '?week=' + str(week.number))
         self.assertEqual(response.status_code, 200)
-        form = html.fromstring(response.content).xpath('//form[@class="recording-form"]')[0]
+        tree = html.fromstring(response.content)
+        notice_form, = tree.xpath('//form[@id="schedule-drive-notices"]')
+        params = {el.get('name'): el.get('value') for el in notice_form.xpath('./input')}
+        notice_route = '/weekly-schedule/drive-notices'
+        self.assertEqual(self.url_open(notice_route, data={'edit_token': params['edit_token']}).status_code, 400)
+        self.assertEqual(self.url_open(notice_route, data=dict(params, edit_token='invalid')).status_code, 403)
+        self.assertEqual(self.url_open(notice_route, data=params).json(), {'notices': []})
+        form = tree.xpath('//form[@class="recording-form"]')[0]
         payload = {el.get('name'): el.get('value', '') for el in form.xpath('.//input')}
         payload.pop('multipart', None)
         payload['recording'] = 'https://drive.google.com/file/d/http_recording/view'

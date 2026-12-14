@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="edu_gvnn.ScheduleMenuLabel">
+        <t t-set="scheduleIcons" t-value="{
+            'edu_gvnn.menu_edu_operation_root': 'fa-calendar',
+            'edu_gvnn.menu_edu_session_root': 'fa-book',
+            'edu_gvnn.menu_edu_session': 'fa-check-square-o',
+            'edu_gvnn.menu_edu_session_video': 'fa-video-camera',
+            'edu_gvnn.menu_edu_week': 'fa-calendar-o',
+            'edu_video.menu_video_processing_root': 'fa-cogs',
+            'edu_video.menu_video_job': 'fa-youtube-play',
+            'edu_session_review.menu_review_monitor': 'fa-comment-o',
+            'edu_gvnn.menu_edu_students_root': 'fa-th-large',
+            'edu_gvnn.menu_edu_student': 'fa-user',
+            'edu_gvnn.menu_edu_class': 'fa-users',
+            'edu_gvnn.menu_edu_teachers_root': 'fa-graduation-cap',
+            'edu_gvnn.menu_edu_teacher': 'fa-graduation-cap',
+            'edu_gvnn.menu_edu_finance_root': 'fa-credit-card',
+            'edu_gvnn.menu_edu_payment': 'fa-credit-card',
+            'edu_gvnn.menu_edu_tuition_tracker': 'fa-folder-open-o',
+            'edu_gvnn.menu_edu_tuition_dashboard': 'fa-area-chart',
+            'edu_gvnn.menu_edu_tuition_month': 'fa-calendar',
+            'edu_gvnn.menu_edu_tuition_year': 'fa-archive',
+            'edu_gvnn.menu_edu_payroll_period': 'fa-calendar-check-o',
+            'edu_gvnn.menu_edu_payroll_root': 'fa-money',
+            'edu_gvnn.menu_edu_payroll_dashboard': 'fa-bar-chart',
+            'edu_gvnn.menu_edu_other_expense': 'fa-minus-square-o',
+            'edu_gvnn.menu_edu_report_root': 'fa-line-chart',
+            'edu_gvnn.menu_edu_week_alert_list': 'fa-exclamation-triangle',
+            'edu_gvnn.menu_edu_report_salary': 'fa-money',
+            'edu_gvnn.menu_edu_report_finance': 'fa-pie-chart',
+            'edu_gvnn.menu_edu_report_tuition': 'fa-bar-chart',
+            'edu_gvnn.menu_edu_config_root': 'fa-cog',
+            'edu_gvnn.menu_edu_config_general': 'fa-sliders',
+            'edu_gvnn.menu_edu_config_connections': 'fa-plug',
+            'edu_gvnn.menu_edu_config_data': 'fa-database',
+            'edu_gvnn.menu_edu_expense_category': 'fa-tags',
+            'edu_gvnn.menu_edu_settings': 'fa-calculator',
+            'edu_gvnn.menu_edu_week_alert': 'fa-exclamation-triangle',
+            'edu_gvnn.menu_edu_export_week': 'fa-download',
+            'edu_video.menu_config': 'fa-google',
+            'edu_zalo.menu_zalo_schedule': 'fa-comments'
+        }"/>
+        <span t-att-class="{'edu_schedule_menu_label': scheduleIcons[menu.xmlid]}">
+            <i t-if="scheduleIcons[menu.xmlid]" t-att-class="'fa ' + scheduleIcons[menu.xmlid] + ' edu_schedule_menu_icon'" aria-hidden="true"/>
+            <t t-esc="menu.name"/>
+        </span>
+    </t>
+    <t t-name="edu_gvnn.OtherSectionIcons" t-inherit="web.NavBar.SectionsMenu" t-inherit-mode="extension">
+        <xpath expr="//DropdownItem[@t-esc='section.name']" position="attributes">
+            <attribute name="t-esc"/>
+        </xpath>
+        <xpath expr="//DropdownItem" position="inside">
+            <t t-call="edu_gvnn.ScheduleMenuLabel"><t t-set="menu" t-value="section"/></t>
+        </xpath>
+    </t>
+    <t t-name="edu_gvnn.MoreMenuIcons" t-inherit="web.NavBar.SectionsMenu.MoreDropdown" t-inherit-mode="extension">
+        <xpath expr="//DropdownItem[@t-esc='section.name']" position="attributes">
+            <attribute name="t-esc"/>
+        </xpath>
+        <xpath expr="//DropdownItem" position="inside">
+            <t t-call="edu_gvnn.ScheduleMenuLabel"><t t-set="menu" t-value="section"/></t>
+        </xpath>
+        <xpath expr="//div[@t-esc='section.name']" position="attributes">
+            <attribute name="t-esc"/>
+        </xpath>
+        <xpath expr="//div[contains(@class,'o_more_dropdown_section_group')]" position="inside">
+            <t t-call="edu_gvnn.ScheduleMenuLabel"><t t-set="menu" t-value="section"/></t>
+        </xpath>
+    </t>
+    <t t-name="edu_gvnn.ScheduleSectionIcons" t-inherit="web.NavBar.SectionsMenu" t-inherit-mode="extension">
+        <xpath expr="//MenuDropdown/t[@t-set-slot='toggler']/span" position="replace">
+            <span t-att-data-section="section.id">
+                <t t-call="edu_gvnn.ScheduleMenuLabel"><t t-set="menu" t-value="section"/></t>
+            </span>
+        </xpath>
+    </t>
+    <t t-name="edu_gvnn.ScheduleDropdownIcons" t-inherit="web.NavBar.SectionsMenu.Dropdown.MenuSlot" t-inherit-mode="extension">
+        <xpath expr="//DropdownItem[@t-esc='item.name']" position="attributes">
+            <attribute name="t-esc"/>
+        </xpath>
+        <xpath expr="//DropdownItem" position="inside">
+            <t t-call="edu_gvnn.ScheduleMenuLabel"><t t-set="menu" t-value="item"/></t>
+        </xpath>
+        <xpath expr="//div[@t-esc='item.name']" position="attributes">
+            <attribute name="t-esc"/>
+        </xpath>
+        <xpath expr="//div[contains(@class,'dropdown-menu_group')]" position="inside">
+            <t t-call="edu_gvnn.ScheduleMenuLabel"><t t-set="menu" t-value="item"/></t>
+        </xpath>
+    </t>
+    <t t-name="edu_gvnn.ScheduleMobileIcons" t-inherit="web.BurgerSection" t-inherit-mode="extension">
+        <xpath expr="//div[@t-esc='section.name']" position="attributes">
+            <attribute name="t-esc"/>
+        </xpath>
+        <xpath expr="//li[@t-if]/div" position="inside">
+            <t t-call="edu_gvnn.ScheduleMenuLabel"><t t-set="menu" t-value="section"/></t>
+        </xpath>
+        <xpath expr="//li[@t-else]/t[@t-esc='section.name']" position="replace">
+            <t t-call="edu_gvnn.ScheduleMenuLabel"><t t-set="menu" t-value="section"/></t>
+        </xpath>
+    </t>
+</templates>

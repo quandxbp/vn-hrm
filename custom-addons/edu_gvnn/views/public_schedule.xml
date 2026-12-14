@@ -8,8 +8,8 @@
                 <meta name="viewport" content="width=device-width, initial-scale=1"/>
                 <meta name="robots" content="noindex, nofollow"/>
                 <title>Teaching schedule <t t-esc="teacher_name"/> | Kim Academy</title>
-                <link rel="stylesheet" href="/edu_gvnn/static/src/css/public_schedule.css?v=17.0.1.17.2"/>
-                <script src="/edu_gvnn/static/src/js/public_schedule.js?v=17.0.1.17.2" defer="defer"/>
+                <link rel="stylesheet" href="/edu_gvnn/static/src/css/public_schedule.css?v=review-in-notes-v2"/>
+                <script src="/edu_gvnn/static/src/js/public_schedule.js?v=review-in-notes-v2" defer="defer"/>
             </head>
             <body>
                 <main t-att-class="'container schedule is-editor' if edit_mode else 'container schedule'">
@@ -26,7 +26,7 @@
                     </section>
                     <section t-if="error" class="empty" role="alert"><h2>Unable to open schedule</h2><p t-esc="error"/></section>
                     <t t-else="">
-                        <p t-if="edit_mode" class="editing-note"><strong>Quick guide</strong> Tick a student to mark them absent, then save attendance. Add the lesson video under Recording. <span class="private-note">Private teacher link</span></p>
+                        <p t-if="edit_mode" class="editing-note">Add the lesson video under Google Drive. Attendance is managed by Kim Academy. <span class="private-note">Private teacher link</span></p>
 
                         <div class="schedule-controls">
                             <span class="session-count"><strong t-esc="len(rows)"/> lessons this week</span>
@@ -43,47 +43,36 @@
                         </div>
                         <t t-if="rows">
                             <div t-if="edit_mode" class="lesson-list">
-                                <div class="lesson-columns" aria-hidden="true"><span>Time (VN)</span><span>Students · check to mark absent</span><span>Recording</span><span>YouTube</span><span>Actions</span></div>
+                                <div class="lesson-columns" aria-hidden="true"><span>Time (VN)</span><span>Students</span><span>Status</span><span>Google Drive</span><span>YouTube</span><span>Notes</span></div>
                                 <t t-foreach="rows" t-as="row">
                                     <h2 t-if="row_index == 0 or row['date'] != rows[row_index - 1]['date']" class="day-heading" t-att-data-weekday="row['weekday']">
                                         <span t-attf-class="weekday weekday-#{row['weekday']}" t-esc="row['weekday']"/>
                                         <span t-esc="row['date']"/>
                                     </h2>
-                                    <article t-att-class="'lesson-card is-cancelled' if row['cancelled'] else 'lesson-card'">
+                                    <article t-attf-class="lesson-card #{row['row_class']}" t-att-data-drive-session-id="row['session_id']">
                                         <div class="lesson-time">
                                             <span class="field-label">Time · Vietnam</span>
                                             <strong class="time" t-esc="row['time']"/>
-                                            <span t-if="row['cancelled']" class="cancel-badge">Cancelled</span>
                                         </div>
                                         <div class="lesson-attendance">
                                             <h3 class="field-label">Students &amp; attendance</h3>
-                                            <form t-if="row['attendees'] and not row['attendance_locked']" action="/weekly-schedule/attendance" method="post" class="attendance-form">
-                                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                                                <input type="hidden" name="edit_token" t-att-value="edit_token"/>
-                                                <input type="hidden" name="session_id" t-att-value="row['session_id']"/>
-                                                <input type="hidden" name="week" t-att-value="selected_week"/>
-                                                <input type="hidden" name="original_attendance" t-att-value="row['original_attendance']"/>
-
-                                                <label t-foreach="row['attendees']" t-as="attendee" class="attendance-student">
-                                                    <input type="checkbox" name="absent" t-att-value="attendee['id']" t-att-checked="attendee['absent']" t-att-aria-label="'Mark %s absent' % attendee['name']"/>
-                                                    <span t-esc="attendee['name']"/><small class="status-present">Present</small><small class="status-absent">Absent</small>
-                                                </label>
-                                                <span t-if="row['extra_participants']" class="muted" t-esc="row['extra_participants']"/>
-                                                <button type="submit" class="attendance-save" aria-label="Save attendance" title="Save attendance"><span aria-hidden="true">✓</span> Save</button>
-                                            </form>
-                                            <div t-if="not row['attendees'] or row['attendance_locked']" class="students">
+                                            <div class="students">
                                                 <span t-foreach="row['students']" t-as="student" t-att-class="'student absent' if student['absent'] else 'student'"><t t-esc="student['name']"/><small t-if="student['absent']"> · Absent</small></span>
                                                 <span t-if="not row['students']" class="muted">No students yet</span>
                                             </div>
-                                            <span t-if="row['attendees'] and row['attendance_locked']" class="attendance-hint">Attendance locked</span>
+                                        </div>
+                                        <div class="lesson-status">
+                                            <h3 class="field-label">Status</h3>
+                                            <t t-call="edu_gvnn.schedule_lesson_status"/>
                                         </div>
                                         <div class="lesson-recording">
-                                            <h3 class="field-label">Recording</h3>
+                                            <h3 class="field-label">Google Drive</h3>
                                             <div class="recording-links">
                                                 <a t-foreach="row['recordings']" t-as="part" t-att-href="part['url']" target="_blank" rel="noopener noreferrer" class="recording-link"><t t-if="len(row['recordings']) > 1">Part <t t-esc="part['number']"/></t><t t-else="">View recording</t> ↗</a>
                                             </div>
                                             <span t-if="not row['recordings']" class="recording-empty">Not added yet</span>
-                                            <details class="recording-editor">
+                                            <span t-if="row['week_locked']" class="attendance-hint">Week locked — contact Kim Academy to make changes.</span>
+                                            <details t-if="not row['week_locked']" class="recording-editor">
                                                 <summary t-att-data-has-recording="'true' if row['recordings'] else 'false'" title="Add or edit the Google Drive recording"><t t-if="row['recordings']">Edit links</t><t t-else="">Add recording</t></summary>
                                                 <form action="/weekly-schedule/recording" method="post" class="recording-form">
                                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -113,8 +102,9 @@
                                                 <span t-if="not row['youtube_recordings']" class="muted">Not uploaded yet</span>
                                             </div>
                                         </div>
-                                        <div class="lesson-actions">
-                                            <h3 class="field-label">Actions</h3>
+                                        <div class="lesson-notes">
+                                            <h3 class="field-label">Notes</h3>
+                                            <t t-call="edu_gvnn.schedule_lesson_notes"/>
                                             <t t-call="edu_gvnn.schedule_review_button"/>
                                         </div>
                                     </article>
@@ -123,18 +113,19 @@
                             <div t-else="" class="schedule-table-wrap">
                                 <table>
                                     <caption class="sr-only">Teaching schedule for <t t-esc="teacher_name"/> — <t t-esc="week_label"/></caption>
-                                    <thead><tr><th scope="col">Week</th><th scope="col">Date</th><th scope="col">Day</th><th scope="col">Teacher</th><th scope="col">Time (VN)</th><th scope="col">Students</th><th scope="col">Recording</th><th scope="col">YouTube</th><th scope="col">Actions</th></tr></thead>
+                                    <thead><tr><th scope="col">Week</th><th scope="col">Date</th><th scope="col">Day</th><th scope="col">Teacher</th><th scope="col">Time (VN)</th><th scope="col">Students</th><th scope="col">Status</th><th scope="col">Google Drive</th><th scope="col">YouTube</th><th scope="col">Notes</th></tr></thead>
                                     <tbody>
-                                        <tr t-foreach="rows" t-as="row" t-att-class="'is-cancelled' if row['cancelled'] else ''">
+                                        <tr t-foreach="rows" t-as="row" t-att-class="row['row_class']">
                                             <td data-label="Week"><span class="week-badge" t-esc="row['week']"/></td>
                                             <td data-label="Date" class="date" t-esc="row['date']"/>
                                             <td data-label="Day"><span t-attf-class="weekday weekday-#{row['weekday']}" t-esc="row['weekday']"/></td>
                                             <td data-label="Teacher"><strong class="teacher-name" t-esc="row['teacher']"/></td>
-                                            <td data-label="Time (VN)"><span class="time" t-esc="row['time']"/><span t-if="row['cancelled']" class="cancel-badge">Cancelled</span></td>
+                                            <td data-label="Time (VN)"><span class="time" t-esc="row['time']"/></td>
                                             <td data-label="Students"><div class="students"><span t-foreach="row['students']" t-as="student" t-att-class="'student absent' if student['absent'] else 'student'"><t t-esc="student['name']"/><small t-if="student['absent']"> · Absent</small></span><span t-if="not row['students']" class="muted">No students yet</span></div></td>
-                                            <td data-label="Recording"><div class="recording-links"><a t-foreach="row['recordings']" t-as="part" t-att-href="part['url']" target="_blank" rel="noopener noreferrer" class="recording-link">Part <t t-esc="part['number']"/> ↗</a><span t-if="not row['recordings']" class="muted">No recording yet</span></div></td>
+                                            <td data-label="Status"><t t-call="edu_gvnn.schedule_lesson_status"/></td>
+                                            <td data-label="Google Drive"><div class="recording-links"><a t-foreach="row['recordings']" t-as="part" t-att-href="part['url']" target="_blank" rel="noopener noreferrer" class="recording-link">Part <t t-esc="part['number']"/> ↗</a><span t-if="not row['recordings']" class="muted">No recording yet</span></div></td>
                                             <td data-label="YouTube"><div class="recording-links"><a t-foreach="row['youtube_recordings']" t-as="part" t-att-href="part['url']" target="_blank" rel="noopener noreferrer" class="youtube-link">Part <t t-esc="part['number']"/> ↗</a><span t-if="not row['youtube_recordings']" class="muted">Not uploaded yet</span></div></td>
-                                            <td data-label="Actions"><t t-call="edu_gvnn.schedule_review_button"/></td>
+                                            <td data-label="Notes"><t t-call="edu_gvnn.schedule_lesson_notes"/></td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -155,6 +146,11 @@
                     </form>
                     <div id="session-review-body" class="session-review-body" aria-live="polite"/>
                 </dialog>
+                <form t-if="edit_mode and not error" id="schedule-drive-notices" action="/weekly-schedule/drive-notices" hidden="hidden">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <input type="hidden" name="edit_token" t-att-value="edit_token"/>
+                    <input type="hidden" name="week" t-att-value="selected_week"/>
+                </form>
                 <div id="schedule-notifications" class="toast-container" aria-live="polite" aria-atomic="false">
                     <div t-if="notice or save_error" t-att-class="'schedule-toast toast-error' if save_error else 'schedule-toast toast-success'" t-att-role="'alert' if save_error else 'status'">
                         <span t-esc="save_error or notice"/><button type="button" class="toast-close" aria-label="Dismiss notification">?</button>
@@ -163,16 +159,42 @@
             </body>
         </html>
     </template>
+    <template id="schedule_lesson_status" name="Schedule lesson status">
+        <span class="lesson-status-badge" t-att-data-state="row['state']">
+            <t t-if="row['state'] == 'done'">Taught</t>
+            <t t-elif="row['state'] == 'cancel'">Cancelled</t>
+            <t t-else="">Not taught</t>
+        </span>
+    </template>
+    <template id="schedule_lesson_notes" name="Schedule lesson notes">
+        <div class="lesson-note-stack">
+            <t t-set="metrics" t-value="row.get('review_metrics') or {}"/>
+            <dl t-if="edit_mode" class="lesson-review-metrics" t-att-hidden="not (metrics.get('score') or metrics.get('time'))">
+                <div data-review-metric="score" t-att-hidden="not metrics.get('score')">
+                    <dt>Score</dt><dd t-att-data-severity="metrics.get('score_severity')" t-esc="metrics.get('score')"/>
+                </div>
+                <div data-review-metric="time" t-att-hidden="not metrics.get('time')">
+                    <dt>Teaching time</dt><dd t-att-data-severity="metrics.get('severity')" t-esc="metrics.get('time')"/>
+                </div>
+            </dl>
+            <span class="lesson-note note-missing-drive" t-att-hidden="not row['missing_drive']">Missing Google Drive link</span>
+            <span class="lesson-note note-teaching-time" t-att-data-severity="row['teaching_note_severity']"
+                  t-att-hidden="not row['teaching_note']" t-esc="row['teaching_note']"/>
+            <ul class="lesson-note note-drive-errors" t-att-hidden="not row['drive_errors']">
+                <li t-foreach="row['drive_errors']" t-as="message" t-esc="message"/>
+            </ul>
+            <span class="muted note-empty" t-att-hidden="bool(row['missing_drive'] or row['teaching_note'] or row['drive_errors'] or metrics.get('score') or metrics.get('time'))">—</span>
+        </div>
+    </template>
     <template id="schedule_review_button" name="Teacher session review action">
-        <button type="button" class="session-review-button" t-att-data-session-id="row.get('session_id')"
-                t-att-disabled="not edit_mode or not review_enabled"
-                t-att-aria-haspopup="'dialog' if edit_mode and review_enabled else None"
-                t-att-title="'Session Review' if edit_mode and review_enabled else 'Open your private teacher link to read Session Review'"
+        <button t-if="edit_mode and review_enabled" type="button" class="session-review-button"
+                t-att-data-session-id="row['session_id']" aria-haspopup="dialog"
                 t-att-aria-label="'Session Review for %s %s' % (row['date'], row['time'])">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                 <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/>
                 <path d="M14 3v6h6M8 13h8M8 17h5"/>
             </svg>
+            <span>Session Review</span>
         </button>
     </template>
 </odoo>

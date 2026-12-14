@@ -1,10 +1,117 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="view_edu_student_session_filter_tree" model="ir.ui.view">
+        <field name="name">edu.student.session.filter.tree</field>
+        <field name="model">edu.student</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0" decoration-muted="not active">
+                <field name="code"/>
+                <field name="name" string="Học viên (Việt - Anh)"/>
+                <field name="class_ids" widget="many2many_tags"/>
+                <field name="state"/>
+                <field name="active" column_invisible="1"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_edu_student_kanban" model="ir.ui.view">
+        <field name="name">edu.student.kanban</field>
+        <field name="model">edu.student</field>
+        <field name="arch" type="xml">
+            <kanban class="edu_student_kanban" js_class="edu_student_kanban"
+                    default_order="fee_warning_priority desc, code asc" quick_create="false" records_draggable="false">
+                <field name="id"/>
+                <field name="image_128"/>
+                <field name="active"/>
+                <field name="state"/>
+                <field name="fee_warning"/>
+                <field name="name_vi"/>
+                <field name="name_en"/>
+                <field name="code"/>
+                <field name="parent_name"/>
+                <field name="phone"/>
+                <field name="zalo_group"/>
+                <field name="balance"/>
+                <field name="remaining_blocks"/>
+                <field name="learned_blocks"/>
+                <field name="last_session_date"/>
+                <field name="currency_id"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <t t-set="warn" t-value="record.fee_warning.raw_value"/>
+                        <article t-attf-class="edu_student_card oe_kanban_global_click #{warn ? 'is-' + warn : ''} #{record.state.raw_value === 'stopped' ? 'is-stopped' : ''}">
+                            <div class="edu_student_card_header">
+                                <div class="edu_student_card_identity">
+                                    <div class="edu_student_card_avatar">
+                                        <img t-if="record.image_128.raw_value" t-att-src="kanban_image('edu.student', 'image_128', record.id.raw_value)"
+                                             t-att-alt="record.name_vi.raw_value" loading="lazy"/>
+                                        <span t-else="" aria-hidden="true" t-esc="(record.name_vi.raw_value || '?').trim().split(' ').slice(-2).map(word => word.charAt(0)).join('')"/>
+                                    </div>
+                                    <div class="edu_student_card_name">
+                                        <h3><field name="name_vi"/></h3>
+                                        <span t-if="record.name_en.raw_value" class="edu_student_en"><field name="name_en"/></span>
+                                    </div>
+                                </div>
+                                <div class="edu_student_card_metadata">
+                                    <span class="edu_student_code"><field name="code"/></span>
+                                    <div class="edu_student_card_labels">
+                                        <span t-att-class="record.state.raw_value === 'studying' ? 'edu_student_state is-studying' : 'edu_student_state'">
+                                            <span class="edu_student_status_dot" aria-hidden="true"/>
+                                            <field name="state"/>
+                                        </span>
+                                        <span t-if="!record.active.raw_value" class="edu_student_state">Đã lưu trữ</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div t-if="record.class_ids.raw_value.length" class="edu_student_card_classes">
+                                <field name="class_ids" widget="many2many_tags"/>
+                            </div>
+                            <dl class="edu_student_card_stats" aria-label="Tình hình học phí">
+                                <div class="edu_student_stat_balance">
+                                    <dt>
+                                        <span>Số dư học phí</span>
+                                        <span t-if="warn" class="edu_student_fee"><field name="fee_warning"/></span>
+                                    </dt>
+                                    <dd><field name="balance" widget="monetary"/></dd>
+                                </div>
+                                <div class="edu_student_stat_count">
+                                    <dt>Buổi còn lại</dt>
+                                    <t t-set="left" t-value="Math.round(record.remaining_blocks.raw_value * 10) / 10"/>
+                                    <dd t-if="left &lt; 0" class="text-danger" t-esc="'Nợ ' + (-left)"/>
+                                    <dd t-else="" t-esc="left"/>
+                                </div>
+                                <div class="edu_student_stat_count">
+                                    <dt>Đã học</dt>
+                                    <dd t-esc="Math.round(record.learned_blocks.raw_value * 10) / 10"/>
+                                </div>
+                            </dl>
+                            <div t-if="record.parent_name.raw_value || record.phone.raw_value || record.zalo_group.raw_value" class="edu_student_card_contacts">
+                                <div t-if="record.parent_name.raw_value"><i class="fa fa-user-o" aria-label="Phụ huynh"/><field name="parent_name"/></div>
+                                <div t-if="record.phone.raw_value"><i class="fa fa-phone" aria-label="Điện thoại"/><field name="phone" widget="phone"/></div>
+                                <div t-if="record.zalo_group.raw_value"><i class="fa fa-comments-o" aria-label="Nhóm Zalo"/><field name="zalo_group"/></div>
+                            </div>
+                            <footer class="edu_student_card_footer">
+                                <span class="edu_student_last">
+                                    <i class="fa fa-calendar-check-o" title="Buổi gần nhất" aria-hidden="true"/>
+                                    <t t-if="record.last_session_date.raw_value">Buổi gần nhất <field name="last_session_date"/></t>
+                                    <t t-else="">Chưa có buổi học</t>
+                                </span>
+                                <a type="open" class="edu_student_card_open">Hồ sơ <i class="fa fa-arrow-right" title="Mở hồ sơ" aria-hidden="true"/></a>
+                            </footer>
+                        </article>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
     <record id="view_edu_student_tree" model="ir.ui.view">
         <field name="name">edu.student.tree</field>
         <field name="model">edu.student</field>
         <field name="arch" type="xml">
-            <tree class="edu_list" decoration-muted="state == 'stopped'">
+            <tree class="edu_list" js_class="edu_student_list" default_order="fee_warning_priority desc, code asc"
+                  decoration-muted="state == 'stopped'">
+                <field name="currency_id" column_invisible="1"/>
                 <field name="image_128" string="Avatar" widget="image" options="{'size': [40, 40]}" optional="show"/>
                 <field name="code"/>
                 <field name="name"/>
@@ -15,9 +122,12 @@
                 <field name="total_paid" optional="hide"/>
                 <field name="learned_amount" optional="hide"/>
                 <field name="balance"/>
+                <field name="planned_amount" optional="hide"/>
+                <field name="forecast_balance" optional="hide"/>
                 <field name="remaining_blocks"/>
                 <field name="fee_warning" widget="badge" decoration-danger="fee_warning == 'out'" decoration-warning="fee_warning == 'low'"/>
                 <field name="last_session_date" optional="hide"/>
+                <field name="is_online" optional="show"/>
                 <field name="state" widget="badge" decoration-success="state == 'studying'" decoration-muted="state == 'stopped'"/>
             </tree>
         </field>
@@ -28,6 +138,7 @@
         <field name="model">edu.student</field>
         <field name="arch" type="xml">
             <form class="edu_form">
+                <field name="currency_id" invisible="1"/>
                 <header>
                     <button name="action_new_payment" type="object" string="Thu học phí"
                             class="btn-primary" invisible="not id"/>
@@ -50,6 +161,7 @@
                             <field name="code"/>
                             <field name="name_en"/>
                             <field name="class_ids" widget="many2many_tags"/>
+                            <field name="is_online"/>
                             <field name="zalo_group"/>
                         </group>
                         <group string="Liên hệ và quản lý">
@@ -67,6 +179,8 @@
                                     <field name="total_paid"/>
                                     <field name="learned_amount"/>
                                     <field name="balance" class="edu_metric" decoration-danger="balance &lt; 0"/>
+                                    <field name="planned_amount"/>
+                                    <field name="forecast_balance" decoration-danger="forecast_balance &lt; 0"/>
                                 </group>
                                 <group string="Tiến độ học tập">
                                     <field name="learned_hours"/>
@@ -76,8 +190,15 @@
                                     <field name="last_session_date"/>
                                 </group>
                             </group>
+                            <group string="Đối chiếu dữ liệu chuyển kỳ" invisible="not tuition_opening_import_key">
+                                <field name="tuition_opening_import_key"/>
+                                <field name="opening_total_paid"/>
+                                <field name="opening_learned_amount"/>
+                                <div class="text-muted" colspan="2">Các tổng trước ngày chuyển kỳ chỉ để đối chiếu. Số dư đầu kỳ đã bao gồm phần chênh lệch; không cộng hoặc trừ lần nữa.</div>
+                            </group>
                             <field name="payment_ids" readonly="1">
                                 <tree>
+                                    <field name="currency_id" column_invisible="1"/>
                                     <field name="ref"/>
                                     <field name="date"/>
                                     <field name="payment_type"/>
@@ -89,6 +210,7 @@
                         <page string="Buổi đã học">
                             <field name="attendee_ids" readonly="1">
                                 <tree decoration-muted="not present">
+                                    <field name="currency_id" column_invisible="1"/>
                                     <field name="date"/>
                                     <field name="teacher_id"/>
                                     <field name="present"/>
@@ -120,10 +242,13 @@
                 <filter name="studying" string="Đang học" domain="[('state', '=', 'studying')]"/>
                 <filter name="stopped" string="Ngưng học" domain="[('state', '=', 'stopped')]"/>
                 <separator/>
+                <filter name="online" string="Học GVNN (Online)" domain="[('is_online', '=', True)]"/>
+                <separator/>
                 <filter name="fee_out" string="Hết học phí" domain="[('fee_warning', '=', 'out')]"/>
                 <filter name="fee_low" string="Gần hết học phí" domain="[('fee_warning', '=', 'low')]"/>
                 <filter name="archived" string="Đã lưu trữ" domain="[('active', '=', False)]"/>
                 <group expand="0" string="Nhóm theo">
+                    <filter name="group_class" string="Lớp học" context="{'group_by': 'class_ids'}"/>
                     <filter name="group_state" string="Tình trạng" context="{'group_by': 'state'}"/>
                 </group>
             </search>
@@ -133,7 +258,7 @@
     <record id="action_edu_student" model="ir.actions.act_window">
         <field name="name">Học viên</field>
         <field name="res_model">edu.student</field>
-        <field name="view_mode">tree,form</field>
-        <field name="context">{'search_default_studying': 1}</field>
+        <field name="view_mode">kanban,tree,form</field>
+        <field name="context">{'search_default_studying': 1, 'search_default_online': 1}</field>
     </record>
 </odoo>

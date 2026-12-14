@@ -1,3 +1,4 @@
+from . import currency_mixin
 # -*- coding: utf-8 -*-
 from . import edu_teacher
 from . import edu_teacher_rate
@@ -5,6 +6,7 @@ from . import edu_class
 from . import edu_week
 from . import edu_student
 from . import edu_session
+from . import session_billing_baseline
 from . import edu_session_attendee
 from . import edu_tuition_payment
 from . import edu_payroll_period

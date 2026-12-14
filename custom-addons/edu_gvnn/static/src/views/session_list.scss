@@ -7,6 +7,83 @@
         min-height: 0;
         height: auto;
     }
+
+    .o_list_table {
+        .o_data_row.edu_session_missing_video {
+            > td {
+                background-color: mix($pink, $o-view-background-color, 12%) !important;
+                --table-accent-bg: transparent;
+                --bs-table-accent-bg: transparent;
+            }
+            &:hover > td { background-color: mix($pink, $o-view-background-color, 18%) !important; }
+        }
+        // Match both lists without imposing widths on forms or payroll popups.
+        // XML widths are starting sizes; keep Odoo's column resizing available.
+        $column-min-widths: (
+            week_id: 124px, date: 104px, weekday: 64px, teacher_id: 128px,
+            time_start: 160px, student_hours: 108px, teacher_hours: 108px,
+            class_ids: 100px,
+            attendee_ids: 260px, state: 132px, warning: 104px,
+            ai_review_done: 80px, recording_part_ids: 140px
+        );
+        @each $name, $size in $column-min-widths {
+            th[data-name="#{$name}"], td[name="#{$name}"] { min-width: $size; }
+        }
+        > thead > tr > th[data-name] {
+            vertical-align: middle;
+            .o_column_title { white-space: normal; line-height: 1.3; }
+        }
+        td[name="student_hours"], td[name="teacher_hours"] { font-variant-numeric: tabular-nums; }
+        th[data-name="time_start"] {
+            text-align: left;
+            > .d-flex { flex-direction: row !important; justify-content: flex-start !important; }
+            .o_list_number_th, .o_column_title { text-align: left !important; }
+        }
+        td[name="attendee_ids"], td[name="class_ids"] { white-space: normal; }
+        td[name="ai_review_done"] { text-align: center; }
+        td[name="time_start"] {
+            .o_field_widget { width: 100%; overflow: visible; }
+            .edu_time_range { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+            .edu_time_range_picker { flex-shrink: 0; min-width: 136px; }
+            .edu_time_range_input { flex: 0 0 60px; width: 60px; min-width: 60px; }
+            .edu_time_range_duration { font-size: 10px; padding: 2px 6px; }
+        }
+    }
+}
+
+.edu_session_tabs {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid $o-gray-200;
+    border-radius: 9px;
+    background: $o-gray-100;
+
+    .edu_session_tab {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        gap: 6px;
+        min-height: 28px;
+        padding: 3px 10px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: $o-gray-800;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+
+        &:hover { background: $o-view-background-color; }
+        &:focus-visible { outline: 2px solid $o-brand-primary; outline-offset: -2px; }
+        &.active {
+            background: $o-brand-primary;
+            color: color-contrast($o-brand-primary);
+            &:focus-visible { outline-color: currentColor; }
+        }
+        &:disabled { cursor: wait; }
+    }
 }
 
 .edu_session_action_bar {
@@ -14,8 +91,8 @@
     flex: 0 0 auto;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 16px;
-    padding: 10px 16px;
+    gap: 8px;
+    padding: 8px 16px;
     background: $o-view-background-color;
     border-bottom: 1px solid $o-gray-200;
 
@@ -27,10 +104,6 @@
         min-width: 0;
     }
 
-    .edu_session_action_bar_files {
-        margin-inline-start: auto;
-    }
-
     .btn {
         display: inline-flex;
         align-items: center;
@@ -40,5 +113,60 @@
         font-size: 12px;
         white-space: nowrap;
         text-align: start;
+    }
+
+    .edu_session_action_toggle {
+        background: $o-view-background-color; border: 1px solid $o-gray-300;
+        color: $o-gray-800; min-height: 32px;
+        > i { color: $o-gray-600; font-size: 12px; }
+        &:hover, &[aria-expanded="true"] {
+            background: $o-gray-100; border-color: $o-gray-400;
+        }
+    }
+
+    .edu_session_missing_youtube_filter.active {
+        background: rgba($o-brand-primary, .09);
+        border-color: $o-brand-primary;
+        color: $o-brand-primary;
+        > i { color: inherit; }
+    }
+
+    @each $kind, $tone in (online: $o-brand-primary, fee_out: $o-danger, fee_low: $o-warning) {
+        .edu_student_quick_filter_#{$kind} {
+            color: mix($tone, $o-gray-900, 45%);
+            border-color: mix($tone, $o-view-background-color, 42%);
+            background: mix($tone, $o-view-background-color, 9%);
+            > i { color: inherit; }
+
+            &:hover { background: mix($tone, $o-view-background-color, 14%); }
+            &.active {
+                border-color: $tone;
+                background: mix($tone, $o-view-background-color, 23%);
+            }
+        }
+    }
+}
+
+.edu_session_action_menu {
+    min-width: 210px; max-width: calc(100vw - 24px); padding: 5px;
+    border: 1px solid $o-gray-200; border-radius: 8px;
+    box-shadow: 0 6px 20px rgba($o-gray-900, .12);
+    .edu_session_menu_action {
+        display: flex; align-items: center; gap: 8px; width: 100%;
+        margin: 0; padding: 9px 11px; border: 0; border-radius: 5px;
+        color: $o-gray-800; background: transparent; text-align: start;
+        font-size: 13px; text-decoration: none;
+        .o_button_icon { color: $o-gray-600; width: 18px; }
+        &:hover, &:focus { color: $o-brand-primary; background: rgba($o-brand-primary, .07); }
+    }
+}
+@media (max-width: 575px) {
+    .edu_session_action_bar { padding: 8px 12px; }
+    .edu_session_tabs {
+        flex: 0 0 100%;
+        .edu_session_tab {
+            flex: 1 1 0;
+            min-height: 36px;
+        }
     }
 }

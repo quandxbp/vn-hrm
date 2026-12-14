@@ -8,9 +8,27 @@
             <t t-set-slot="control-panel-always-buttons"/>
         </xpath>
         <xpath expr="//t[@t-component='props.Renderer']" position="before">
-            <div t-if="props.showButtons and actionBarButtons.length" class="edu_session_action_bar" role="toolbar" aria-label="Chức năng buổi học">
+            <div t-if="props.showButtons" class="edu_session_action_bar" role="toolbar" aria-label="Chức năng buổi học">
+                <nav t-if="sessionTab" class="edu_session_tabs" aria-label="Chế độ xem buổi học">
+                    <button type="button" class="edu_session_tab" t-att-class="{ active: sessionTab === 'attendance' }"
+                            t-att-aria-current="sessionTab === 'attendance' ? 'page' : undefined"
+                            t-att-disabled="tabState.switching" t-on-click="() => this.switchSessionTab('attendance')">
+                        <i class="fa fa-check-square-o" aria-hidden="true"/>Điểm danh
+                    </button>
+                    <button type="button" class="edu_session_tab" t-att-class="{ active: sessionTab === 'video' }"
+                            t-att-aria-current="sessionTab === 'video' ? 'page' : undefined"
+                            t-att-disabled="tabState.switching" t-on-click="() => this.switchSessionTab('video')">
+                        <i class="fa fa-video-camera" aria-hidden="true"/>Video
+                    </button>
+                    <button t-if="reviewTabAction" type="button" class="edu_session_tab"
+                            t-att-class="{ active: sessionTab === 'review' }"
+                            t-att-aria-current="sessionTab === 'review' ? 'page' : undefined"
+                            t-att-disabled="tabState.switching" t-on-click="() => this.switchSessionTab('review')">
+                        <i class="fa fa-comment-o" aria-hidden="true"/>Nhận xét
+                    </button>
+                </nav>
                 <t t-foreach="actionBarGroups" t-as="group" t-key="group.key">
-                <div t-if="group.buttons.length" t-attf-class="edu_session_action_bar_buttons edu_session_action_bar_{{ group.key }}">
+                <div t-if="group.buttons.length and group.key === 'main'" class="edu_session_action_bar_buttons">
                     <t t-foreach="group.buttons" t-as="button" t-key="button.id">
                         <MultiRecordViewButton
                             list="model.root"
@@ -24,7 +42,40 @@
                         />
                     </t>
                 </div>
+                <Dropdown t-elif="group.buttons.length" togglerClass="'btn btn-light edu_session_action_toggle'"
+                          menuClass="'edu_session_action_menu'" class="'edu_session_action_group'">
+                    <t t-set-slot="toggler">
+                        <i t-att-class="'fa ' + group.icon" aria-hidden="true"/>
+                        <span t-esc="group.label"/>
+                    </t>
+                    <t t-foreach="group.buttons" t-as="button" t-key="button.id">
+                        <SessionMenuViewButton
+                            list="model.root"
+                            className="'dropdown-item edu_session_menu_action ' + (button.className || '')"
+                            clickParams="button.clickParams"
+                            defaultRank="'btn-link'"
+                            attrs="{role: 'menuitem'}"
+                            domain="props.domain"
+                            icon="button.icon"
+                            string="button.string"
+                            title="button.title"
+                        />
+                    </t>
+                </Dropdown>
                 </t>
+                <t t-set="videoFilter" t-value="missingYoutubeFilter"/>
+                <button t-if="videoFilter" type="button" class="btn edu_session_action_toggle edu_session_missing_youtube_filter"
+                        t-att-class="{ active: videoFilter.isActive }"
+                        t-att-aria-pressed="videoFilter.isActive ? 'true' : 'false'"
+                        t-att-disabled="tabState.switching" t-on-click="toggleMissingYoutube"
+                        title="Lọc các buổi đã dạy còn thiếu link YouTube">
+                    <i class="fa" t-att-class="videoFilter.isActive ? 'fa-check' : 'fa-youtube-play'" aria-hidden="true"/>
+                    Thiếu YouTube
+                </button>
+                <button type="button" class="btn btn-light ms-auto" t-on-click="selectStudents"
+                        title="Chọn một hoặc nhiều học viên để lọc buổi học">
+                    <i class="fa fa-filter me-1" aria-hidden="true"/>Lọc học viên
+                </button>
             </div>
         </xpath>
     </t>

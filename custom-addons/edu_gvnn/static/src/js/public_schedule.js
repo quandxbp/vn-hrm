@@ -25,6 +25,78 @@
         while (notifications.children.length > 3) notifications.firstElementChild.remove();
     }
     notifications.querySelectorAll('.schedule-toast').forEach(bindToast);
+    const driveNotices = document.getElementById('schedule-drive-notices');
+    const announcedDriveErrors = new Map();
+    let checkingDriveNotices = false;
+
+    function showDriveErrors(lesson, errors) {
+        const list = lesson.querySelector('.note-drive-errors');
+        list.replaceChildren(...errors.map(message => {
+            const item = document.createElement('li');
+            item.textContent = message;
+            return item;
+        }));
+        list.hidden = !errors.length;
+        lesson.querySelector('.note-empty').hidden = Boolean(errors.length) ||
+            !lesson.querySelector('.note-missing-drive').hidden || !lesson.querySelector('.note-teaching-time').hidden ||
+            Boolean(lesson.querySelector('.lesson-review-metrics:not([hidden])'));
+    }
+
+    function showReviewMetrics(lesson, metrics) {
+        const group = lesson.querySelector('.lesson-review-metrics');
+        for (const row of group.querySelectorAll('[data-review-metric]')) {
+            const key = row.dataset.reviewMetric;
+            const badge = row.querySelector('dd');
+            badge.textContent = metrics[key] || '';
+            badge.dataset.severity = metrics[key === 'score' ? 'score_severity' : 'severity'] || '';
+            row.hidden = !metrics[key];
+        }
+        group.hidden = !metrics.score && !metrics.time;
+    }
+
+    async function checkDriveNotices() {
+        if (document.hidden || checkingDriveNotices) return;
+        checkingDriveNotices = true;
+        try {
+            const response = await fetch(driveNotices.action, {
+                method: 'POST', body: new FormData(driveNotices), credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+            });
+            if (!response.ok) return;
+            const { notices } = await response.json();
+            const bySession = new Map(notices.map(item => [String(item.id), item]));
+            const fresh = [];
+            for (const lesson of document.querySelectorAll('[data-drive-session-id]')) {
+                if (lesson.querySelector('form[aria-busy]')) continue;
+                const id = lesson.dataset.driveSessionId;
+                const item = bySession.get(id);
+                showDriveErrors(lesson, item?.errors || []);
+                if (!item) {
+                    announcedDriveErrors.delete(id);
+                    continue;
+                }
+                const signature = JSON.stringify(item.errors);
+                if (announcedDriveErrors.get(id) !== signature) fresh.push(item);
+                announcedDriveErrors.set(id, signature);
+            }
+            if (fresh.length === 1) {
+                const [{ date, time, errors }] = fresh;
+                notify(`Google Drive · ${date} ${time}: ${errors[0]}${errors.length > 1 ? ' See Notes for all issues.' : ''}`, true);
+            } else if (fresh.length) {
+                notify(`Google Drive could not retrieve recordings for ${fresh.length} lessons. See Notes for details.`, true);
+            }
+        } catch {
+            // Keep the existing notes if the connection was interrupted.
+        } finally {
+            checkingDriveNotices = false;
+        }
+    }
+
+    if (driveNotices) {
+        checkDriveNotices();
+        setInterval(checkDriveNotices, 60000);
+        document.addEventListener('visibilitychange', checkDriveNotices);
+    }
     for (const form of document.querySelectorAll('.recording-form')) {
         form.addEventListener('click', event => {
             const add = event.target.closest('.add-recording-part');
@@ -53,7 +125,7 @@
             input.focus({preventScroll: true});
         });
     }
-    for (const form of document.querySelectorAll('.attendance-form, .recording-form')) {
+    for (const form of document.querySelectorAll('.recording-form')) {
         let saving = false;
         form.addEventListener('submit', async event => {
             event.preventDefault();
@@ -88,37 +160,43 @@
                     notify(result.message || 'Unable to save. Please try again.', true);
                     return;
                 }
-                if (form.classList.contains('attendance-form')) {
-                    form.elements.original_attendance.value = result.original_attendance;
-                } else {
-                    form.elements.original_recording.value = result.recording;
-                    form.elements.recording.value = result.recording;
-                    const section = form.closest('.lesson-recording');
-                    form.elements.original_recordings.value = result.recording_version;
-                    const links = section.querySelector('.recording-links');
-                    links.replaceChildren();
-                    const saved = result.recording_parts.filter(part => part.url);
-                    for (const part of saved) {
-                        const link = document.createElement('a');
-                        link.className = 'recording-link'; link.target = '_blank'; link.rel = 'noopener noreferrer';
-                        link.href = part.url;
-                        link.textContent = saved.length > 1 ? `Part ${part.number} \u2197` : 'View recording \u2197';
-                        links.append(link);
-                    }
-                    const rows = [...form.querySelectorAll('.recording-part')];
-                    result.recording_parts.forEach((part, index) => {
-                        const row = rows[index];
-                        if (!row) return;
-                        row.dataset.number = String(part.number);
-                        row.querySelector('label').textContent = `Part ${part.number}`;
-                        row.querySelector('input[type="url"]').value = part.url;
-                        const id = row.querySelector('input[name="part_id"]');
-                        if (id) id.value = part.id;
-                    });
-                    section.querySelector('summary').textContent = saved.length ? 'Edit links' : 'Add recording';
-                    section.querySelector('summary').dataset.hasRecording = saved.length ? 'true' : 'false';
-                    // Keep the editor open: collapsing it would shift the lessons below it.
+                form.elements.original_recording.value = result.recording;
+                form.elements.recording.value = result.recording;
+                const section = form.closest('.lesson-recording');
+                form.elements.original_recordings.value = result.recording_version;
+                const links = section.querySelector('.recording-links');
+                links.replaceChildren();
+                const saved = result.recording_parts.filter(part => part.url);
+                for (const part of saved) {
+                    const link = document.createElement('a');
+                    link.className = 'recording-link'; link.target = '_blank'; link.rel = 'noopener noreferrer';
+                    link.href = part.url;
+                    link.textContent = saved.length > 1 ? `Part ${part.number} \u2197` : 'View recording \u2197';
+                    links.append(link);
                 }
+                const rows = [...form.querySelectorAll('.recording-part')];
+                result.recording_parts.forEach((part, index) => {
+                    const row = rows[index];
+                    if (!row) return;
+                    row.dataset.number = String(part.number);
+                    row.querySelector('label').textContent = `Part ${part.number}`;
+                    row.querySelector('input[type="url"]').value = part.url;
+                    const id = row.querySelector('input[name="part_id"]');
+                    if (id) id.value = part.id;
+                });
+                section.querySelector('summary').textContent = saved.length ? 'Edit links' : 'Add recording';
+                section.querySelector('summary').dataset.hasRecording = saved.length ? 'true' : 'false';
+                const lesson = section.closest('.lesson-card');
+                const flags = result.row_flags;
+                lesson.classList.toggle('is-missing-video', flags.row_class === 'is-missing-video');
+                lesson.querySelector('.note-missing-drive').hidden = !flags.missing_drive;
+                const timeNote = lesson.querySelector('.note-teaching-time');
+                timeNote.textContent = flags.teaching_note;
+                timeNote.dataset.severity = flags.teaching_note_severity;
+                timeNote.hidden = !flags.teaching_note;
+                showReviewMetrics(lesson, flags.review_metrics || {});
+                showDriveErrors(lesson, result.drive_errors || []);
+                // Keep the editor open: collapsing it would shift the lessons below it.
                 notify(result.message);
             } catch (error) {
                 notify(error instanceof TypeError
@@ -154,9 +232,9 @@
         function message(text, error = false) {
             body.replaceChildren(element('p', `review-message${error ? ' review-error' : ''}`, text));
         }
-        function section(title, text) {
+        function section(title, text, tone = '') {
             if (!text) return null;
-            const node = element('section', 'review-section');
+            const node = element('section', `review-section${tone ? ` ${tone}` : ''}`);
             node.append(element('h3', '', title), element('div', 'review-prose', text));
             return node;
         }
@@ -164,10 +242,10 @@
             const lesson = payload.lesson;
             subtitle.textContent = lesson ? `${lesson.teacher} · ${lesson.date} · ${lesson.time}${lesson.week ? ` · Week ${lesson.week}` : ''}` : '';
             const states = {
-                missing: 'No AI review has been created for this lesson yet.',
+                missing: 'No review has been created for this lesson yet.',
                 queued: 'The review is queued. Please come back later.',
                 processing: 'The lesson video is being processed. Please come back later.',
-                analyzing: 'AI is analysing this lesson. Please come back later.',
+                analyzing: 'This lesson is being reviewed. Please come back later.',
                 failed: 'The latest analysis did not complete. Please contact Kim Academy.',
                 cancelled: 'The latest analysis was cancelled.',
             };
@@ -182,23 +260,16 @@
             const metrics = element('div', 'review-metrics');
             for (const [label, value, detail] of [
                 ['Teaching / total video', report.time_display, [report.ratio_display, report.teaching_started_at ? `Teaching starts: ${report.teaching_started_at}` : ''].filter(Boolean).join(' · ')],
-                ['Lesson quality / 10', report.score_display, 'Content · Instruction · Interaction · Organisation'],
+                ['Quality score', report.score_display],
             ]) {
                 const card = element('div', 'review-metric');
-                card.append(element('span', 'review-metric-label', label), element('strong', '', value), element('small', '', detail));
+                card.append(element('span', 'review-metric-label', label), element('strong', '', value));
+                if (detail) card.append(element('small', '', detail));
                 metrics.append(card);
             }
             body.append(metrics);
-            for (const [title, key] of [['Overall review', 'summary'], ['Content taught', 'lesson_content']]) {
-                const node = section(title, report[key]);
-                if (node) body.append(node);
-            }
-            const feedback = element('div', 'review-feedback');
-            for (const [title, key] of [['Strengths', 'strengths'], ['Areas for improvement', 'improvements']]) {
-                const node = section(title, report[key]);
-                if (node) feedback.append(node);
-            }
-            if (feedback.children.length) body.append(feedback);
+            const overview = section('Overall review', report.summary, 'review-overview');
+            if (overview) body.append(overview);
             if (report.scores?.length) {
                 const scores = element('div', 'review-scores');
                 for (const score of report.scores) {
@@ -208,15 +279,8 @@
                 }
                 body.append(scores);
             }
-            for (const [title, key] of [
-                ['Student participation and alerts · requires verification', 'student_report'],
-                ['Scoring evidence', 'score_details'], ['Teaching time and exclusions', 'timing_note'],
-                ['Teaching segments', 'timing_details'], [`Student interaction${({low: ' · Low', medium: ' · Medium', good: ' · Good', insufficient: ' · Insufficient data'})[report.interaction_level] || ''}`, 'interaction_comment'],
-                ['Recording quality and limitations', 'quality_note'],
-            ]) {
-                const node = section(title, report[key]);
-                if (node) body.append(node);
-            }
+            const evidence = section('Scoring evidence', report.score_details);
+            if (evidence) body.append(evidence);
             if (report.sources?.length) {
                 const sources = element('section', 'review-section');
                 sources.append(element('h3', '', 'Video sources'));
@@ -233,10 +297,9 @@
             }
             const completed = report.completed_at ? new Date(report.completed_at) : null;
             if (completed && !Number.isNaN(completed.getTime())) body.append(element('p', 'review-completed',
-                `Completed: ${new Intl.DateTimeFormat('en-GB', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh'}).format(completed)} (Vietnam time)`));
-            body.append(element('p', 'review-footnote', 'AI-assisted review. Teaching time and scores are estimates; check the video evidence alongside the assessment.'));
+                `Completed: ${new Intl.DateTimeFormat('en-GB', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Ho_Chi_Minh'}).format(completed)} (Vietnam time)`));
         }
-        for (const button of document.querySelectorAll('.session-review-button:not(:disabled)')) {
+        for (const button of document.querySelectorAll('.session-review-button')) {
             button.addEventListener('click', async () => {
                 if (!reviewDialog.showModal) { notify('Please use a browser that supports dialogs.', true); return; }
                 activeRequest?.abort();

@@ -5,13 +5,13 @@ import secrets
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
-from ..tools import normalize_name
+from ..tools import BILLING_UNIT_AMOUNT, normalize_name
 
 
 class EduTeacher(models.Model):
     _name = 'edu.teacher'
     _description = 'Giáo viên'
-    _inherit = ['mail.thread', 'image.mixin']
+    _inherit = ['mail.thread', 'image.mixin', 'edu.currency.mixin']
     _order = 'name'
 
     image_1920 = fields.Image(string='Avatar')
@@ -37,7 +37,7 @@ class EduTeacher(models.Model):
     schedule_edit_url = fields.Char(
         'Link cập nhật Recording', compute='_compute_schedule_edit_url',
         groups='edu_gvnn.group_edu_manager',
-        help='Link riêng cho giáo viên cập nhật Recording và điểm danh không cần đăng nhập. Chỉ chia sẻ với đúng giáo viên.')
+        help='Link riêng cho giáo viên cập nhật video và xem điểm danh. Chỉ chia sẻ với đúng giáo viên.')
 
     @api.depends('schedule_edit_token')
     def _compute_schedule_edit_url(self):
@@ -63,8 +63,14 @@ class EduTeacher(models.Model):
     rate_ids = fields.One2many(
         'edu.teacher.rate', 'teacher_id', 'Lịch sử đơn giá',
         groups='edu_gvnn.group_edu_manager')
-    current_rate = fields.Float(
-        'Đơn giá hiện tại (đ/giờ)', digits=(16, 0), compute='_compute_current_rate',
+    current_rate = fields.Monetary(
+        'Giá 1:1 hiện tại (mỗi 1,0)', compute='_compute_current_rate',
+        groups='edu_gvnn.group_edu_manager')
+    current_rate_pair = fields.Monetary(
+        'Giá 1:2 hiện tại (mỗi 1,0)', compute='_compute_current_rate',
+        groups='edu_gvnn.group_edu_manager')
+    current_rate_testing = fields.Monetary(
+        'Giá Speaking Test hiện tại (mỗi 1,0)', compute='_compute_current_rate',
         groups='edu_gvnn.group_edu_manager')
 
     _sql_constraints = [
@@ -72,17 +78,26 @@ class EduTeacher(models.Model):
         ('name_uniq', 'unique(name)', 'Tên giáo viên đã tồn tại.'),
     ]
 
-    @api.depends('rate_ids.date_from', 'rate_ids.rate')
+    @api.depends('rate_ids.date_from', 'rate_ids.rate', 'rate_ids.rate_pair', 'rate_ids.rate_testing')
     def _compute_current_rate(self):
         today = fields.Date.context_today(self)
         for teacher in self:
             teacher.current_rate = teacher._get_rate(today)
+            teacher.current_rate_pair = teacher._get_rate(today, student_count=2)
+            teacher.current_rate_testing = teacher._get_rate(today, session_type='testing')
 
-    def _get_rate(self, date):
-        """Đơn giá/giờ có hiệu lực tại `date`: dòng có ngày hiệu lực gần nhất không quá `date`."""
+    def _get_rate(self, date, student_count=1, session_type='lesson'):
+        """Teacher-specific effective rate; money for each 1.0 entered by office staff."""
         self.ensure_one()
-        rates = self.sudo().rate_ids.filtered(lambda r: r.date_from <= date)
-        return rates.sorted('date_from')[-1].rate if rates else 0.0
+        date = fields.Date.to_date(date)
+        rate = self.env['edu.teacher.rate'].sudo().search([
+            ('teacher_id', '=', self.id), ('date_from', '<=', date)], order='date_from desc,id desc', limit=1) if date else False
+        if rate:
+            if session_type == 'testing':
+                return rate.rate_testing
+            return rate.rate_pair if student_count >= 2 else rate.rate
+        # The new policy starts on 01/01/2026. Do not invent a rate for a new teacher.
+        return BILLING_UNIT_AMOUNT if date and date < fields.Date.to_date('2026-01-01') else 0.0
 
     def _schedule_label(self):
         self.ensure_one()

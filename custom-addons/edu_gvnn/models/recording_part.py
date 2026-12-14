@@ -26,6 +26,7 @@ class SessionRecordingPart(models.Model):
 
     def _check_parent_access(self):
         sessions = self.mapped('session_id')
+        sessions._check_week_unlocked()
         sessions.check_access_rights('write')
         sessions.check_access_rule('write')
 
@@ -52,6 +53,7 @@ class SessionRecordingPart(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             session = self.env['edu.session'].browse(vals['session_id'])
+            session._check_week_unlocked()
             session.check_access_rights('write')
             session.check_access_rule('write')
             vals['google_drive_url'] = (vals.get('google_drive_url') or '').strip()

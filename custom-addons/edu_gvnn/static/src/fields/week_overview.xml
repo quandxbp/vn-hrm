@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="edu_gvnn.WeekOverview">
+        <section class="edu_week_overview" aria-label="Tổng quan lịch tuần">
+            <div class="edu_week_metrics">
+                <div t-foreach="cards" t-as="card" t-key="card.key" class="edu_week_metric" t-att-class="'edu_week_metric_' + card.key">
+                    <i t-att-class="'fa ' + card.icon" aria-hidden="true"/>
+                    <div><span class="edu_week_metric_label" t-esc="card.label"/><strong t-esc="card.value"/></div>
+                </div>
+            </div>
+            <div class="edu_week_teacher_heading">
+                <h2>Thống kê theo giáo viên</h2>
+                <span>Bấm vào giáo viên để xem các buổi học trong tuần.</span>
+            </div>
+            <p class="edu_week_note">Đã dạy/Nghỉ theo trạng thái buổi học. Điểm danh và lượt học viên chỉ tính trong buổi Đã dạy; một học viên học nhiều buổi được tính nhiều lượt. Thời gian tính theo giờ bắt đầu/kết thúc, không phải giờ tính tiền hoặc thời gian đo từ video.</p>
+            <div t-if="data.teachers and data.teachers.length" class="edu_week_teacher_scroll">
+                <table class="table edu_week_teacher_table">
+                    <thead><tr>
+                        <th scope="col">Giáo viên</th><th scope="col">Tổng buổi</th><th scope="col">Đã dạy</th>
+                        <th scope="col">Nghỉ buổi</th><th scope="col">Buổi có HS vắng</th><th scope="col">Lượt HS vắng</th>
+                        <th scope="col">Thời gian đã dạy</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr t-foreach="data.teachers" t-as="teacher" t-key="teacher.id">
+                            <td><button type="button" class="btn btn-link edu_week_teacher_link" t-on-click.stop="() => this.openTeacher(teacher.id)">
+                                <i class="fa fa-user-circle-o me-2" aria-hidden="true"/><t t-esc="teacher.name"/><i class="fa fa-angle-right ms-2" aria-hidden="true"/>
+                            </button></td>
+                            <td t-esc="teacher.total"/><td class="edu_week_number_taught" t-esc="teacher.taught"/>
+                            <td t-esc="teacher.cancelled"/><td t-esc="teacher.absent_sessions"/>
+                            <td class="edu_week_number_absent" t-esc="teacher.absent_students"/><td t-esc="duration(teacher.minutes)"/>
+                        </tr>
+                    </tbody>
+                    <tfoot><tr>
+                        <th scope="row">Tổng tuần</th><td t-esc="data.total"/><td t-esc="data.taught"/><td t-esc="data.cancelled"/>
+                        <td t-esc="data.teachers.reduce((total, teacher) => total + teacher.absent_sessions, 0)"/>
+                        <td t-esc="data.absent_students"/><td t-esc="duration(data.minutes)"/>
+                    </tr></tfoot>
+                </table>
+            </div>
+            <div t-else="" class="edu_week_empty"><i class="fa fa-calendar-o me-2" aria-hidden="true"/>Tuần này chưa có buổi học.</div>
+        </section>
+    </t>
+</templates>

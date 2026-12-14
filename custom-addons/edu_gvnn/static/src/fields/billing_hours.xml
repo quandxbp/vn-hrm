@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="edu_gvnn.BillingHoursField">
+        <div class="edu_billing_hours" t-att-title="baselineTitle">
+            <div class="edu_billing_hours_value">
+                <t t-if="showHoursEditor">
+                    <span t-if="locked" t-esc="formattedValue"/>
+                    <button t-else="" type="button" class="edu_billing_hours_edit"
+                            t-att-title="editorTitle" t-att-aria-label="editorTitle"
+                            t-on-click.stop="openHoursEditor">
+                        <span t-esc="formattedValue"/><i class="fa fa-pencil" aria-hidden="true"/>
+                    </button>
+                </t>
+                <t t-else="" t-call="web.FloatField"/>
+            </div>
+            <small t-if="adjusted" class="edu_billing_hours_adjusted"><i class="fa fa-pencil" aria-hidden="true"/> Đã chỉnh</small>
+            <span t-if="amountText" class="edu_billing_hours_amount" t-att-title="amountLabel" t-esc="amountText"/>
+        </div>
+    </t>
+    <t t-name="edu_gvnn.BillingHoursEditor">
+        <form class="edu_time_editor edu_billing_hours_editor" t-att-aria-label="title"
+              t-on-submit.prevent="save" t-on-click.stop="() => {}">
+            <div class="fw-bold mb-3" t-esc="title"/>
+            <label class="edu_time_editor_field">
+                <span t-esc="factorLabel"/>
+                <input class="form-control" type="text" inputmode="decimal" autocomplete="off" required="required"
+                       t-model="state.hours" t-att-disabled="state.saving"/>
+            </label>
+            <div t-if="props.showAmount" class="edu_time_editor_duration mb-3" aria-live="polite">
+                <div class="small" t-esc="forecastLabel"/>
+                <strong t-esc="previewAmount"/>
+            </div>
+            <label class="edu_time_editor_field mb-0">
+                <span t-esc="reasonLabel"/>
+                <textarea class="form-control" rows="2"
+                          t-model="state.reason" t-att-disabled="state.saving"/>
+            </label>
+            <p t-if="props.draft" class="small text-muted mt-2 mb-0">Thay đổi sẽ được lưu cùng các chỉnh sửa trên dòng này.</p>
+            <div t-if="state.error" class="alert alert-danger mt-3 mb-0" role="alert" t-esc="state.error"/>
+            <div class="d-flex justify-content-end gap-2 mt-3">
+                <button type="button" class="btn btn-secondary" t-on-click="props.close" t-att-disabled="state.saving">Hủy</button>
+                <button type="submit" class="btn btn-primary" t-att-disabled="state.saving"
+                        t-esc="props.draft ? 'Áp dụng' : 'Lưu'"/>
+            </div>
+        </form>
+    </t>
+</templates>

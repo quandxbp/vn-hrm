@@ -10,25 +10,26 @@
                 <app data-string="Trung tâm GVNN" string="Trung tâm GVNN" name="edu_gvnn"
                      groups="edu_gvnn.group_edu_manager">
                     <block title="Học phí" name="edu_fee_block">
-                        <setting string="Số phút mỗi buổi"
-                                 help="Thời lượng một buổi (block), dùng để quy đổi giờ học ra số buổi.">
+                        <setting string="Thời lượng tham khảo (phút)"
+                                 help="Thông số tương thích dữ liệu cũ; không tham gia tính học phí hoặc lương."
+                                 invisible="1">
                             <field name="edu_block_minutes"/>
                         </setting>
-                        <setting string="Đơn giá mỗi buổi (đ)"
-                                 help="Đơn giá mặc định, sửa riêng được cho từng học viên trong từng buổi.">
+                        <setting string="Đơn giá thu cho 0,5 hệ số" invisible="1"
+                                 help="Thông số cũ cho phiếu thu, không dùng tính tiền buổi học.">
                             <field name="edu_block_price"/>
                         </setting>
+                        <div class="text-muted mb-3">Giờ tính do giáo vụ nhập trên buổi học. Học viên: 0,5 = 100.000đ; 1 = 200.000đ. Giáo viên: số nhập × đơn giá 1:1/1:2 trong hồ sơ giáo viên, dựa trên số học viên có mặt.</div>
                         <setting string="Số buổi mặc định trên phiếu thu"
                                  help="Phụ huynh chọn số buổi khi đóng tiền, số này chỉ là giá trị gợi ý.">
                             <field name="edu_default_blocks"/>
                         </setting>
-                        <setting string="Ngưỡng hết học phí (đ)"
-                                 help="Số dư nhỏ hơn mức này thì cảnh báo hết học phí.">
-                            <field name="edu_fee_out_threshold"/>
-                        </setting>
-                        <setting string="Ngưỡng gần hết học phí (đ)"
+                        <div class="text-muted mb-3">Số dư bằng 0 hoặc âm luôn cảnh báo hết học phí. Số dư dương nhỏ hơn ngưỡng bên dưới thì cảnh báo gần hết học phí.</div>
+                        <setting string="Ngưỡng gần hết học phí"
                                  help="Số dư nhỏ hơn mức này thì cảnh báo gần hết học phí.">
-                            <field name="edu_fee_low_threshold"/>
+                            <field name="edu_currency_id" invisible="1"/>
+                            <field name="edu_fee_low_threshold" widget="monetary"
+                                   options="{'currency_field': 'edu_currency_id'}"/>
                         </setting>
                     </block>
                     <block title="Cảnh báo tuần" name="edu_alert_block">

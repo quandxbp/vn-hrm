@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="module_category_edu_gvnn" model="ir.module.category">
-        <field name="name">Trung tâm GVNN</field>
+        <field name="name">Giáo viên nước ngoài</field>
         <field name="sequence">40</field>
     </record>
 

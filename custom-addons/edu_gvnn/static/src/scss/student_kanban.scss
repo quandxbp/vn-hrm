@@ -1,0 +1,240 @@
+// Học viên Kanban
+.edu_student_kanban {
+    &.o_kanban_ungrouped .o_kanban_record {
+        flex: 1 1 302px;
+        max-width: 386px;
+    }
+
+    .o_kanban_record:not(.o_kanban_ghost) {
+        display: flex;
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid $o-gray-200;
+        border-radius: 16px;
+        background: $o-view-background-color;
+        box-shadow: 0 2px 7px rgba($o-gray-900, .045);
+        transition: border-color .16s ease, box-shadow .16s ease;
+
+        &:hover, &:focus-within {
+            border-color: mix($o-brand-primary, $o-gray-200, 44%);
+            box-shadow: 0 6px 18px rgba($o-gray-900, .09);
+        }
+    }
+}
+
+.edu_student_card {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    min-width: 0;
+    padding: 16px;
+
+    @each $state, $tone in (low: $o-warning, out: $o-danger) {
+        &.is-#{$state} {
+            --student-fee-border: #{mix($tone, $o-view-background-color, 29%)};
+            --student-fee-ink: #{mix($tone, $o-gray-900, 52%)};
+        }
+    }
+    &.is-stopped .edu_student_card_avatar {
+        color: $o-gray-600;
+        background: $o-gray-100;
+    }
+
+    .o_field_widget { margin: 0; }
+
+    .edu_student_card_header {
+        display: grid;
+        gap: 12px;
+    }
+
+    .edu_student_card_identity {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .edu_student_card_avatar {
+        display: grid;
+        place-items: center;
+        flex: 0 0 54px;
+        height: 54px;
+        overflow: hidden;
+        border: 1px solid mix($o-brand-primary, $o-view-background-color, 19%);
+        border-radius: 14px;
+        background: mix($o-brand-primary, $o-view-background-color, 10%);
+        color: $o-brand-primary;
+        font-size: 18px;
+        font-weight: 700;
+
+        img { width: 100%; height: 100%; object-fit: cover; }
+    }
+
+    .edu_student_card_name {
+        min-width: 0;
+        overflow-wrap: anywhere;
+
+        h3 {
+            margin: 0;
+            color: $o-gray-900;
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+    }
+
+    .edu_student_en {
+        display: block;
+        margin-top: 2px;
+        color: $o-gray-600;
+        font-size: 12px;
+    }
+
+    .edu_student_card_metadata, .edu_student_card_labels {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px 8px;
+        font-size: 11px;
+    }
+
+    .edu_student_card_metadata { justify-content: space-between; }
+    .edu_student_code {
+        color: $o-gray-600;
+        font-family: $font-family-monospace;
+        overflow-wrap: anywhere;
+    }
+    .edu_student_state {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: $o-gray-100;
+        color: $o-gray-700;
+        font-weight: 600;
+        line-height: 1.35;
+    }
+    .edu_student_state.is-studying {
+        background: mix($o-success, $o-view-background-color, 11%);
+        color: mix($o-success, $o-gray-900, 55%);
+    }
+    .edu_student_status_dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+    .edu_student_card_classes .badge { font-size: 11px; }
+
+    .edu_student_card_stats {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin: 0;
+        border: 1px solid $o-gray-200;
+        border-radius: 12px;
+
+        dt {
+            color: $o-gray-700;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        dd {
+            margin: 2px 0 0;
+            color: $o-gray-900;
+            font-size: 14px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    .edu_student_stat_balance {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px 8px;
+        min-width: 0;
+        padding: 7px 12px;
+        border-bottom: 1px solid $o-gray-200;
+
+        dt {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 8px;
+        }
+        dd {
+            margin: 0;
+            color: $o-gray-700;
+            font-size: 12px;
+            font-weight: 600;
+        }
+    }
+
+    .edu_student_fee {
+        padding: 2px 7px;
+        border: 1px solid var(--student-fee-border);
+        border-radius: 999px;
+        background: $o-view-background-color;
+        color: var(--student-fee-ink);
+        font-size: 10px;
+    }
+
+    .edu_student_stat_count {
+        min-width: 0;
+        padding: 8px 12px;
+
+        & + .edu_student_stat_count { border-inline-start: 1px solid $o-gray-200; }
+    }
+
+    .edu_student_card_contacts {
+        display: grid;
+        gap: 6px;
+        color: $o-gray-700;
+        font-size: 12px;
+
+        > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+        .fa { width: 14px; flex-shrink: 0; color: $o-gray-600; text-align: center; }
+    }
+
+    .edu_student_card_footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+        margin-top: auto;
+        padding-top: 9px;
+        border-top: 1px solid $o-gray-200;
+        color: $o-gray-600;
+        font-size: 11px;
+
+        .edu_student_last { display: inline-flex; align-items: center; gap: 5px; }
+        .o_field_widget { color: $o-gray-800; font-weight: 600; }
+    }
+
+    .edu_student_card_open {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-inline-start: auto;
+        padding: 4px 7px;
+        border-radius: 6px;
+        color: $o-brand-primary;
+        font-weight: 700;
+
+        &:hover, &:focus-visible { background: mix($o-brand-primary, $o-view-background-color, 8%); }
+    }
+}
+
+@media (max-width: 767.98px) {
+    .edu_student_kanban.o_kanban_ungrouped .o_kanban_record {
+        flex-basis: 100%;
+        max-width: 100%;
+    }
+}

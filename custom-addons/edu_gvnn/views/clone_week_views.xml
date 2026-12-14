@@ -3,22 +3,43 @@
         <field name="name">edu.clone.week.wizard.form</field>
         <field name="model">edu.clone.week.wizard</field>
         <field name="arch" type="xml">
-            <form string="Sao chép lịch tuần">
+            <form string="Sao chép lịch học">
                 <field name="completed" invisible="1"/>
-                <div class="alert alert-info" role="status" invisible="completed">
+                <field name="copy_scope" widget="radio" options="{'horizontal': True}" readonly="completed"/>
+                <div class="alert alert-info" role="status" invisible="completed or copy_scope != 'week'">
                     Chọn tuần nguồn rồi tạo tuần mới ngay tại đây (ví dụ tuần 102 → 103).
                     Mặc định gợi ý số tuần và ngày nối tiếp tuần mới nhất. Giữ đúng thứ, giờ học, giáo viên, lớp và học viên.
-                    Buổi mới mặc định Đã dạy, học viên Có mặt; đơn giá được tính theo cấu hình hiện tại.
+                    Buổi mới ở trạng thái Chưa dạy, giữ học viên và hệ số giờ ban đầu.
                     Không lấy điểm số, ghi chú kết quả, link video hoặc chốt lương của tuần cũ.
                     Lịch trùng ngày, giờ, giáo viên, loại buổi, lớp và học viên sẽ được bỏ qua.
                 </div>
+                <div class="alert alert-info" role="status" invisible="completed or copy_scope != 'day'">
+                    Chọn tuần và ngày nguồn, rồi chọn tuần đích đã có. Ngày đích được gợi ý cùng thứ
+                    (ví dụ Thứ Hai tuần 103 → Thứ Hai tuần 104), bạn có thể đổi sang ngày khác trong tuần đích.
+                    Chỉ bổ sung lịch chưa có. Buổi mới Chưa dạy, giữ danh sách học viên;
+                    giữ giờ học, giáo viên, lớp, học viên và giờ tính tiền. Không sao chép điểm số, ghi chú kết quả,
+                    link video, nhận xét AI hoặc trạng thái chốt lương.
+                </div>
+                <div class="alert alert-info" role="status" invisible="completed or copy_scope != 'session'">
+                    Ngày đích mặc định cùng thứ với buổi nguồn. Có thể chọn ngày khác trong tuần đích.
+                    Nếu chưa có tuần kế tiếp, để trống tuần đích và chọn ngày trong tuần kế tiếp.
+                    Buổi mới giữ giờ học, giáo viên, lớp, học viên và hệ số giờ ban đầu, ở trạng thái Chưa dạy.
+                </div>
                 <group invisible="completed">
                     <field name="source_week_id" options="{'no_create': True}"/>
-                    <field name="new_week_number" required="1"/>
-                    <field name="new_date_from" required="1"/>
-                    <field name="new_date_to"/>
-                    <field name="include_cancelled"/>
-                    <field name="source_count"/>
+                    <field name="source_session_id" domain="[('week_id', '=', source_week_id)]"
+                           options="{'no_create': True, 'no_open': True}"
+                           invisible="copy_scope != 'session'" required="copy_scope == 'session'"/>
+                    <field name="source_date" invisible="copy_scope != 'day'" required="copy_scope == 'day'"/>
+                    <field name="source_day_name" invisible="copy_scope != 'day'"/>
+                    <field name="destination_week_id" options="{'no_create': True}" invisible="copy_scope == 'week'" required="copy_scope == 'day'"/>
+                    <field name="destination_date" invisible="copy_scope == 'week'" required="copy_scope != 'week'"/>
+                    <field name="destination_day_name" invisible="copy_scope == 'week'"/>
+                    <field name="new_week_number" invisible="copy_scope != 'week'" required="copy_scope == 'week'"/>
+                    <field name="new_date_from" invisible="copy_scope != 'week'" required="copy_scope == 'week'"/>
+                    <field name="new_date_to" invisible="copy_scope != 'week'"/>
+                    <field name="include_cancelled" invisible="copy_scope == 'session'"/>
+                    <field name="source_count" invisible="copy_scope == 'session'"/>
                 </group>
                 <field name="result" nolabel="1" invisible="not completed"/>
                 <footer>
@@ -33,5 +54,17 @@
         <field name="name">Sao chép lịch tuần</field>
         <field name="res_model">edu.clone.week.wizard</field>
         <field name="view_mode">form</field><field name="target">new</field>
+    </record>
+    <record id="action_edu_clone_day_wizard" model="ir.actions.act_window">
+        <field name="name">Sao chép lịch ngày</field>
+        <field name="res_model">edu.clone.week.wizard</field>
+        <field name="view_mode">form</field><field name="target">new</field>
+        <field name="context">{'default_copy_scope': 'day'}</field>
+    </record>
+    <record id="action_edu_clone_session_wizard" model="ir.actions.act_window">
+        <field name="name">Sao chép buổi học</field>
+        <field name="res_model">edu.clone.week.wizard</field>
+        <field name="view_mode">form</field><field name="target">new</field>
+        <field name="context">{'default_copy_scope': 'session'}</field>
     </record>
 </odoo>

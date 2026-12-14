@@ -8,7 +8,7 @@ from ..tools import amount_in_words, get_param
 class EduTuitionPayment(models.Model):
     _name = 'edu.tuition.payment'
     _description = 'Phiếu thu / chi học phí'
-    _inherit = ['mail.thread']
+    _inherit = ['mail.thread', 'edu.currency.mixin']
     _order = 'date desc, id desc'
 
     ref = fields.Char('Số phiếu', readonly=True, copy=False, default='/')
@@ -20,16 +20,14 @@ class EduTuitionPayment(models.Model):
         string='Loại', required=True, default='payment', index=True)
     blocks = fields.Float(
         'Số buổi', default=lambda self: get_param(self.env, 'default_blocks', 20.0))
-    block_price = fields.Float(
-        'Đơn giá/buổi (đ)', digits=(16, 0),
-        default=lambda self: get_param(self.env, 'block_price', 100000.0))
-    gross_amount = fields.Float(
-        'Thành tiền (đ)', digits=(16, 2),
-        default=lambda self: get_param(self.env, 'default_blocks', 20.0)
+    block_price = fields.Monetary(
+        'Đơn giá/buổi', default=lambda self: get_param(self.env, 'block_price', 100000.0))
+    gross_amount = fields.Monetary(
+        'Thành tiền', default=lambda self: get_param(self.env, 'default_blocks', 20.0)
         * get_param(self.env, 'block_price', 100000.0))
-    discount_amount = fields.Float('Giảm giá (đ)', digits=(16, 2))
-    amount = fields.Float(
-        'Thực thu (đ)', digits=(16, 2), compute='_compute_amount', store=True, tracking=True,
+    discount_amount = fields.Monetary('Giảm giá')
+    amount = fields.Monetary(
+        'Thực thu', compute='_compute_amount', store=True, tracking=True,
         help='Số tiền thực thu, mang dấu âm với phiếu hoàn tiền.')
     method = fields.Selection(
         [('cash', 'Tiền mặt'), ('transfer', 'Chuyển khoản'), ('other', 'Khác')],

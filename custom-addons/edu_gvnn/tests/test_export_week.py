@@ -50,9 +50,9 @@ class TestExportWeek(TransactionCase):
         return cells, sheet
 
     def test_weekly_columns_and_data_are_in_template_positions(self):
-        session = self.session(youtube_url='https://youtu.be/weekly12345',
+        session = self.session(state='done', youtube_url='https://youtu.be/weekly12345',
                                google_drive_url='https://drive.google.com/file/d/weekly123/view')
-        session.write({'minutes': 60, 'student_hours': 1, 'teacher_hours': .5})
+        session.write({'minutes': 60, 'student_hours': 1, 'teacher_hours': .5, 'billing_adjustment_reason': 'Office correction'})
         cells, sheet = self.export()
         self.assertEqual(sheet.find('m:dimension', NS).attrib['ref'], 'A1:AB2')
         self.assertEqual(cells['A1'], 'NO')
@@ -85,6 +85,11 @@ class TestExportWeek(TransactionCase):
         self.assertEqual(cells['U2'], '=1+1')
         self.assertFalse(sheet.findall('.//m:f', NS))
         self.assertEqual(cells['H2'], self.students[1].name)
+
+    def test_testing_without_a_class_uses_plain_label(self):
+        self.session(session_type='testing', attendee_ids=[])
+        cells, _sheet = self.export()
+        self.assertEqual(cells['G2'], 'TESTING')
 
     def test_legacy_link_and_unknown_times_are_not_fabricated(self):
         session = self.session(time_start=0, time_end=0,

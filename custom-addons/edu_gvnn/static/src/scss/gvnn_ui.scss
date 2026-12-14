@@ -64,7 +64,136 @@
     width: 96px !important;
 }
 
+.edu_teacher_kanban {
+    &.o_kanban_ungrouped .o_kanban_record {
+        flex: 1 1 320px;
+        max-width: 380px;
+    }
+
+    .o_kanban_record:not(.o_kanban_ghost) {
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid $o-gray-200;
+        border-radius: 14px;
+        background: $o-view-background-color;
+        box-shadow: 0 2px 8px rgba($o-gray-900, .06);
+
+        &:hover, &:focus-within {
+            border-color: rgba($o-brand-primary, .38);
+            box-shadow: 0 4px 14px rgba($o-gray-900, .10);
+        }
+    }
+}
+
+.edu_teacher_card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 16px;
+    gap: 13px;
+
+    .o_field_widget { margin: 0; }
+
+    .edu_teacher_card_identity {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border-radius: 10px;
+        background: mix($o-brand-primary, $o-view-background-color, 7%);
+    }
+
+    .edu_teacher_card_avatar {
+        display: grid;
+        place-items: center;
+        flex: 0 0 52px;
+        height: 52px;
+        overflow: hidden;
+        border: 2px solid $o-view-background-color;
+        border-radius: 14px;
+        background: mix($o-brand-primary, $o-view-background-color, 16%);
+        color: $o-brand-primary;
+        font-size: 17px;
+        font-weight: 700;
+
+        img { width: 100%; height: 100%; object-fit: cover; }
+    }
+
+    .edu_teacher_card_name {
+        min-width: 0;
+        h3 { margin: 4px 0 2px; font-size: 17px; font-weight: 700; color: $o-gray-900; overflow-wrap: anywhere; }
+    }
+
+    .edu_teacher_card_labels, .edu_teacher_card_metadata {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        font-size: 11px;
+    }
+
+    .edu_teacher_card_metadata { color: $o-gray-700; overflow-wrap: anywhere; }
+
+    .edu_teacher_type, .edu_teacher_archived {
+        padding: 2px 7px;
+        border-radius: 5px;
+        background: mix($warning, $o-view-background-color, 18%);
+        color: $o-gray-900;
+        font-weight: 600;
+        &.is-direct { background: mix($success, $o-view-background-color, 16%); }
+    }
+
+    .edu_teacher_archived { background: $o-gray-200; }
+
+    .edu_teacher_card_contacts {
+        display: grid;
+        gap: 5px;
+        color: $o-gray-700;
+        font-size: 12px;
+
+        > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+        .fa { width: 13px; flex-shrink: 0; color: $o-brand-primary; text-align: center; }
+    }
+
+    .edu_teacher_card_rates {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px 9px;
+        margin: 0;
+        padding: 10px 8px;
+        background: $o-gray-100;
+        border-radius: 8px;
+
+        dt { color: $o-gray-700; font-size: 10px; font-weight: 600; }
+        dd { margin: 2px 0 0; color: $o-gray-900; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+    }
+
+    .edu_teacher_card_footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+        margin-top: auto;
+        padding-top: 10px;
+        border-top: 1px solid $o-gray-200;
+        font-size: 12px;
+    }
+
+    .edu_teacher_card_open {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-inline-start: auto;
+        font-weight: 700;
+        color: $o-brand-primary;
+    }
+}
+
 @media (max-width: 767.98px) {
+    .edu_teacher_kanban.o_kanban_ungrouped .o_kanban_record {
+        flex-basis: 100%;
+        max-width: 100%;
+    }
     .edu_form .edu_profile_heading {
         gap: 12px; padding-bottom: 16px; margin-bottom: 16px;
         h1 { font-size: 22px; }

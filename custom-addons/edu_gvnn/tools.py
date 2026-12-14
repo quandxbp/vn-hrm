@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 from urllib.parse import urlparse
 
+# Student billing conversion: 0.5 = 100,000 VND. Teacher prices have their own history.
+BILLING_UNIT_AMOUNT = 200000.0
+
 
 def youtube_recording_url(value):
     """Recognize old YouTube recording links without treating arbitrary URLs as videos."""

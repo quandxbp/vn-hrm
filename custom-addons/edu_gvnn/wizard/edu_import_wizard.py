@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import base64
+import math
 import re
 from collections import Counter, defaultdict
 from datetime import date as Date, timedelta
@@ -10,13 +11,13 @@ import xlrd
 from odoo import fields, models
 from odoo.exceptions import UserError
 
-from ..tools import get_param, normalize_name, youtube_recording_url
+from ..tools import BILLING_UNIT_AMOUNT, get_param, normalize_name, youtube_recording_url
 
 SHEET_ATT = '2.ĐIỂM DANH'
 SHEET_FEE = '4. THU HỌC PHÍ GVNN'
 SHEET_TRACK = '3.THEO DÕI HỌC SINH'
 SHEET_CAT = 'DANH MỤC'
-TEACHER_ALIASES = {'LURICH': 'LUIRICH'}
+TEACHER_ALIASES = {'LURICH': 'LUIRICH', 'MOSHOOD': 'SMITH'}
 BATCH = 200
 _STATES = {}  # Bộ nhớ tạm theo lần chạy: recordset không cho gán thuộc tính mới.
 
@@ -193,8 +194,6 @@ class EduImportWizard(models.TransientModel):
         log.append('Học viên: tạo %s, đã có %s.' % (created, len(fee_rows) - created))
 
     def _set_openings(self, fee_rows, rows, log):
-        block_minutes = get_param(self.env, 'block_minutes', 30.0) or 30.0
-        price = get_param(self.env, 'block_price', 100000.0)
         learned = defaultdict(float)
         for row in rows:
             if row['date'] < self.date_from:
@@ -209,7 +208,7 @@ class EduImportWizard(models.TransientModel):
             if student.opening_date and student.opening_date <= self.date_from:
                 continue
             paid = sum(v for d, v in item['payments'].items() if d < self.date_from)
-            balance = paid - learned[item['name']] * 60.0 / block_minutes * price
+            balance = paid - learned[item['name']] * BILLING_UNIT_AMOUNT
             student.write({'opening_date': self.date_from, 'opening_balance': balance})
             changed += 1
         log.append('Số dư đầu kỳ (tại %s): đặt cho %s học viên.' % (self.date_from, changed))
@@ -283,6 +282,12 @@ class EduImportWizard(models.TransientModel):
         if not row['teacher']:
             log.append('Dòng %s bỏ qua: thiếu giáo viên.' % row['row'])
             return None
+        for field, label in [('student_hours', 'thu học viên'), ('teacher_hours', 'trả giáo viên')]:
+            value = row[field]
+            if value is None or not math.isfinite(value) or value < 0:
+                log.append('Dòng %s bỏ qua: hệ số %s bị trống hoặc không hợp lệ. '
+                           'Hãy nhập số không âm; 0 là không tính tiền.' % (row['row'], label))
+                return None
         if self.import_mode == 'attendance' and row['week']:
             week = self._st().week_map.get(row['week'])
             if not week or not week.date_from <= row['date'] <= week.date_to:
@@ -300,7 +305,8 @@ class EduImportWizard(models.TransientModel):
         notes = [n for n in row['notes'] if n and n not in ('1', '1.0')]
         recording = next((x for x in row['extras'] if x.startswith('http')), False)
         video_posted = _text(row['extras'][1]).upper() in ('OK', '0K', 'ỌK')
-        minutes = row['minutes'] or ((row['student_hours'] or 0.5) * 60)
+        # Column M is legacy duration metadata. N/O are monetary factors, never durations.
+        minutes = row['minutes'] or (round((row['end'] - row['start']) * 60) % 1440) or 30
         vals = {
             'date': row['date'], 'teacher_id': teacher.id, 'time_start': row['start'], 'time_end': row['end'],
             'minutes': minutes, 'student_hours': row['student_hours'] or 0.0,
@@ -318,11 +324,12 @@ class EduImportWizard(models.TransientModel):
         extra = []
         if testing:
             name = re.sub(r'^(TESTING|SPEAKING)\s*(TEST|PRACTICE)?\s*-?\s*', '', marker or '').strip()
-            class_names = [name] if name else (row['classes'] or ['GVNN'])
-            vals.update(session_type='testing', class_ids=[(6, 0, [self._class(c).id for c in class_names])])
+            class_names = [name] if name else [c for c in row['classes'] if c and c != 'GVNN']
+            if class_names:
+                notes.append('Lớp testing trong Excel: ' + ', '.join(class_names))
             if row['students'] and not marker:
                 notes.append('Học viên: ' + ', '.join(row['students']))
-                vals['note'] = ' | '.join(notes)
+            vals.update(session_type='testing', note=' | '.join(notes) or False)
             return vals, [], []
         only = re.search(r'ONLY\s+([^)]+)', state_text)
         only_names = {normalize_name(n) for n in re.split(r'[,&]|\bAND\b', only.group(1))} if only else None
@@ -350,8 +357,6 @@ class EduImportWizard(models.TransientModel):
             log.append('Dòng %s: "%s" không khớp học viên nào, coi tất cả có mặt.' % (row['row'], row['state']))
         if extra:
             vals['extra_participants'] = ', '.join(extra)
-        classes = [c for c in row['classes'] if c] or ['GVNN']
-        vals['class_ids'] = [(6, 0, [self._class(c).id for c in classes])]
         vals['attendee_ids'] = attendees
         return vals, extra, [s for s in seen]
 
@@ -366,8 +371,21 @@ class EduImportWizard(models.TransientModel):
         existing = set(Session.search([('import_key', '!=', False)]).mapped('import_key'))
         created = skipped = failed = 0
         unmatched = defaultdict(int)
-        class_links = defaultdict(set)
+        latest_classes = {}
         batch = []
+
+        def collect_class_evidence(vals, row):
+            if vals.get('session_type') == 'testing':
+                return
+            candidates = {name for name in row['classes'] if name and name != 'GVNN'}
+            if not candidates:
+                return
+            for attendee in vals['attendee_ids']:
+                student_id = attendee[2]['student_id']
+                date, previous = latest_classes.get(student_id, (row['date'], set()))
+                if row['date'] >= date:
+                    latest_classes[student_id] = (
+                        row['date'], candidates | previous if row['date'] == date else candidates)
 
         def flush_batch():
             nonlocal created, failed
@@ -383,9 +401,13 @@ class EduImportWizard(models.TransientModel):
                         with self.env.cr.savepoint():
                             Session.create(vals)
                         created += 1
+                        collect_class_evidence(vals, row)
                     except Exception as exc:  # noqa
                         failed += 1
                         log.append('Dòng %s lỗi: %s' % (row['row'], str(exc).splitlines()[0][:120]))
+            else:
+                for vals, row in batch:
+                    collect_class_evidence(vals, row)
             batch.clear()
 
         for row in wanted:
@@ -400,18 +422,15 @@ class EduImportWizard(models.TransientModel):
             vals, extra, _ = parsed
             for name in extra:
                 unmatched[name] += 1
-            if vals.get('session_type') != 'testing':
-                for att in vals['attendee_ids']:
-                    for cname in row['classes']:
-                        if cname != 'GVNN':
-                            class_links[att[2]['student_id']].add(self._class(cname).id)
             batch.append((vals, row))
             existing.add(key)
             if len(batch) >= BATCH:
                 flush_batch()
         flush_batch()
-        for student_id, class_ids in class_links.items():
-            self.env['edu.student'].browse(student_id).write({'class_ids': [(4, c) for c in class_ids]})
+        for student_id, (_, candidates) in latest_classes.items():
+            student = self.env['edu.student'].browse(student_id)
+            if not student.class_ids:
+                student.class_ids = [fields.Command.set([self._class(name).id for name in sorted(candidates)])]
         log.append('Buổi học: tạo %s, bỏ qua %s đã import, lỗi hoặc bỏ qua %s.' % (created, skipped, failed))
         if unmatched:
             log.append('Tên học viên không khớp (%s tên, đưa vào "Người tham gia khác"): %s' % (

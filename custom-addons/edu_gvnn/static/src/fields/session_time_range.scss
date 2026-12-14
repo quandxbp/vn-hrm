@@ -1,0 +1,76 @@
+.o_field_edu_session_time_range {
+    max-width: 100%;
+    .edu_time_range {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: .4rem;
+        max-width: 100%;
+    }
+    .edu_time_range_picker {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        min-width: 0;
+        max-width: 100%;
+        gap: .3rem;
+        padding: .25rem .4rem;
+        border: 1px solid $o-gray-300;
+        border-radius: .5rem;
+        background: $o-view-background-color;
+    }
+    .edu_time_range_icon { color: $o-brand-primary; }
+    .edu_time_range_edit {
+        cursor: pointer;
+        color: inherit;
+        &:hover, &:focus-visible { border-color: $o-brand-primary; background: rgba($o-brand-primary, .06); }
+    }
+    .edu_time_range_endpoint { display: inline-flex; align-items: center; min-width: 0; }
+    .edu_time_range_label { display: none; }
+    .edu_time_range_arrow { color: $o-gray-500; flex-shrink: 0; }
+    .edu_time_range_input {
+        width: 7.5em;
+        min-width: 0;
+        flex: 1 1 0;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        font-variant-numeric: tabular-nums;
+    }
+    .edu_time_range_value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .edu_time_range_duration {
+        padding: .2rem .45rem;
+        border-radius: .4rem;
+        background: rgba($o-brand-primary, .08);
+        color: $o-brand-primary;
+        white-space: nowrap;
+        font-size: .8em;
+    }
+    .edu_time_range_readonly .edu_time_range_picker {
+        border-color: transparent;
+        background: transparent;
+        padding-left: 0;
+    }
+}
+
+// Popovers/dialogs are rendered outside the field wrapper.
+.edu_time_editor {
+    width: 280px;
+    max-width: 100%;
+    padding: 1rem;
+    .edu_time_editor_field {
+        display: flex;
+        flex-direction: column;
+        gap: .4rem;
+        margin-bottom: 1rem;
+        width: 100%;
+        input { font-variant-numeric: tabular-nums; font-size: 1.1rem; }
+    }
+    .edu_time_editor_duration {
+        border-radius: .5rem;
+        padding: .65rem;
+        color: $o-brand-primary;
+        background: rgba($o-brand-primary, .08);
+    }
+}
+.modal .edu_time_editor { width: 100%; padding: 0; }

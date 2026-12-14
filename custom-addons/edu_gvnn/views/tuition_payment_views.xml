@@ -5,6 +5,7 @@
         <field name="model">edu.tuition.payment</field>
         <field name="arch" type="xml">
             <tree decoration-danger="payment_type == 'refund'">
+                <field name="currency_id" column_invisible="1"/>
                 <field name="ref"/>
                 <field name="date"/>
                 <field name="student_id"/>
@@ -24,6 +25,7 @@
         <field name="model">edu.tuition.payment</field>
         <field name="arch" type="xml">
             <form class="edu_form">
+                <field name="currency_id" invisible="1"/>
                 <header>
                     <button name="%(action_report_edu_tuition_receipt)d" type="action"
                             string="In phiếu" class="btn-primary" invisible="not id"/>

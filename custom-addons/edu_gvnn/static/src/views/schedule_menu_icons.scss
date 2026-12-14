@@ -1,0 +1,17 @@
+.edu_schedule_menu_label {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    max-width: 100%;
+}
+.edu_schedule_menu_icon {
+    flex: 0 0 18px;
+    width: 18px;
+    text-align: center;
+    font-size: 14px;
+    color: $o-brand-primary;
+    opacity: .85;
+}
+.o_main_navbar .dropdown-toggle .edu_schedule_menu_icon {
+    color: inherit;
+}
