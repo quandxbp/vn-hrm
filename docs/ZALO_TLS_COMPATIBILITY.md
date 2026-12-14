@@ -1,5 +1,9 @@
 # Zalo TLS compatibility
 
+Production moved to .128 on 7 November 2026. Use
+[KIMACADEMY_SERVER_128.md](KIMACADEMY_SERVER_128.md) for its Compose project,
+runtime files and volume names. TLS 1.2 remains enabled and the group probe passed.
+
 On 31 October 2026, production's Node 22 default HTTPS connection to
 `wpa.chat.zalo.me` timed out with `UND_ERR_CONNECT_TIMEOUT`. TCP port 443
 was reachable and HTTPS to Google worked from the same container. Windows
@@ -12,15 +16,16 @@ bridge process. Certificate verification stays enabled. No credentials,
 volumes, delivery ledger or Odoo services need to change. Revisit the setting
 when the default TLS handshake works reliably on this network.
 
-Deploy with `docker compose --profile zalo up -d --no-deps zalo-bridge`.
-When bridge source changes, build the image first. The production server's
-older Buildx is incompatible with Compose's build command; use its existing
-legacy builder instead (PowerShell):
+After saving worker state and waiting for send completion, use the current
+production Compose file. When bridge source changes, build a separate image tag,
+update that service's image and preserve the external Zalo volume. The older
+Buildx may require the legacy builder; do not overwrite the pinned migration tag.
+For an already prepared image/config (PowerShell on .128):
 
 ```powershell
-$env:DOCKER_BUILDKIT = '0'
-docker build -t vn-hrm-zalo-bridge ./services/zalo-bridge
-docker compose --profile zalo up -d --no-deps --no-build zalo-bridge
+Set-Location C:\KimAcademy
+docker compose -p kimacademy128 -f compose.production.yml --profile zalo `
+    up -d --no-deps --no-build zalo-bridge
 ```
 
 Verify both `/status` and an authenticated read of `/groups`: the status flag

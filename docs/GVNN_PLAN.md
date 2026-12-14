@@ -1,6 +1,15 @@
 # Kế hoạch: chuyển file `TỔNG HỢP_GVNN.xlsx` lên Odoo
 
-Tài liệu bàn giao giữa các phiên làm việc. Đọc hết trước khi code tiếp, và cập nhật mục **Tiến độ** sau mỗi bước.
+Tài liệu thiết kế/nghiệp vụ ban đầu, giữ để tra công thức và đối chiếu import.
+Hiện trạng và việc tiếp theo ở [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md), vận hành
+ở [KIMACADEMY_SERVER_128.md](KIMACADEMY_SERVER_128.md). Mục 0, số liệu import và
+nhật ký bên dưới là snapshot tháng 10 trên DB thử `gvnn`, không phải chỉ dẫn vận hành
+production `kimacademy`. Không thực hiện lại import, đổi dbfilter hay uninstall module
+dựa trên các ghi chú cũ này.
+
+**Khi đối chiếu dữ liệu N/O**, xem [hệ số tiền](SESSION_BILLING_BASELINE.md)
+và [đơn giá giáo viên](TEACHER_PRICING.md). Mức 0,5 tương ứng 100.000đ ở phía
+học viên khi đủ điều kiện thu. Lương dùng đơn giá của từng giáo viên.
 
 Nguồn: `TỔNG HỢP_GVNN.xlsx` ở thư mục gốc repo. Đây là sổ quản lý lớp luyện nói online 1 kèm 2 với giáo viên nước ngoài (GVNN), gồm điểm danh, học phí trả trước, lương GV theo giờ và các báo cáo.
 

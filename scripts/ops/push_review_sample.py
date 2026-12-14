@@ -1,6 +1,6 @@
 """Read-only: stream a session's Drive recordings to the review worker for benchmarking.
 
-Run inside the production Odoo container with `odoo shell` (see docs/AI_REVIEW_PROVIDER_HANDOFF.md):
+Run inside the production Odoo container with `odoo shell` (see docs/REVIEW_WORKER_SHADOW.md):
 
     SESSIONS=123,456 WORKER_URL=http://10.77.160.36:8090 WORKER_TOKEN=... \
         odoo shell -c /etc/odoo/odoo.conf -d kimacademy --no-http < push_review_sample.py

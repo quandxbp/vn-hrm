@@ -4,6 +4,11 @@ Module `edu_zalo` lấy lịch từ `edu.session`. Dịch vụ `services/zalo-br
 `zca-js` 2.1.2 để đăng nhập QR và gửi tin vào một nhóm được xác nhận.
 Không cần Telegram, không tự đọc hoặc sao chép tin nhắn trong các cuộc trò chuyện.
 
+Production đã migrate sang [.128](KIMACADEMY_SERVER_128.md); nhóm/phiên/ledger và
+lịch 09:00 được giữ nguyên. Các bước cài dưới đây dành cho môi trường mới chưa có
+kết nối, không yêu cầu tạo lại secret hoặc quét QR cho hệ thống đang hoạt động.
+Vận hành production dùng đúng Compose/project trong runbook.
+
 ## Cài đặt
 
 1. Tạo `.env.zalo` theo `.env.zalo.example`, thay khóa bằng chuỗi ngẫu nhiên ít nhất 32 ký tự.
