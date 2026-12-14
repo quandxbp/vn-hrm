@@ -2,7 +2,13 @@
 
 ## Hiện trạng nhanh — 14/12/2026
 
-**Session Review tiếng Anh · production .128 ngày 14/12** — Đã nâng cấp riêng `edu_session_review`, bao gồm định dạng tiếng Anh và bản dịch cho lịch riêng giáo viên. Kho riêng lưu 307/307 bản dịch nội bộ, khớp điểm và mốc dẫn chứng, một bản gốc thiếu căn cứ chấm điểm. Giữ tiếng Việt cho quản lý. 25 bảng gốc khớp, phục hồi 24 cron và worker, thêm cron dịch 2 phút/lần đã chạy. Đã thử link riêng và công khai 1366/390px, chưa kiểm duyệt thủ công toàn bộ lời dịch. Xem [runtime và khôi phục](REVIEW_WORKER_SHADOW.md#session-review-trên-lịch-riêng-giáo-viên--14122026). Chưa đồng bộ .105, chưa push. Trước lần triển khai tiếp theo từ .105 cần ghép các thay đổi này.
+**Tiền hoàn và báo cáo AI hiện hành · dev .105 ngày 14/12** — Ô "Dòng tiền sau chi" trên trang chủ lấy đúng `cash_flow` của báo cáo tài chính nên đã trừ tiền hoàn, màn chi tiết của ô này có đủ phiếu hoàn và số liệu Excel. `edu.session.ai_review_id` có hàm tìm kiếm, hết log "Non-stored field". Sửa hai test còn giả định buổi mới là Đã dạy. DB trống đạt 496/496 test. Nâng cấp `edu_session_review,vnpt_hrm_dashboard`, dữ liệu giữ nguyên hash. DB dev chưa có phiếu hoàn nên số trên trang chủ không đổi. Chưa bấm thử giao diện bằng trình duyệt. Backup `artifacts/dev105-backups/before-20261214-223153.dump`, tệp gốc và log `artifacts/finance-review-fix-dev-20261214` trên .105. Còn lại: màn chi tiết của ô Tiền thu và Tổng chi chưa gồm số liệu Excel lịch sử mà ô đã cộng.
+
+**Session Review tiếng Anh · dev .105 ngày 14/12** — Đã đồng bộ 5 tệp dịch và 5 tệp kiểm tra từ `D:` (commit `9956ee7` và các commit liên quan, chưa push), nâng cấp riêng `edu_session_review`. Cron dịch tắt, chưa cài mô hình nên link riêng hiện thông báo chờ bằng tiếng Anh. Trên DB trống 491/493 test đạt, 2 ca lỗi có sẵn đã sửa ở đợt trên. Buổi học, điểm danh, báo cáo AI, phiếu thu và dòng lương giữ nguyên hash. Backup `artifacts/dev105-backups/before-20261214-182707.dump`, tệp gốc và log `artifacts/teacher-english-dev-20261214` trên .105.
+
+**Chưa có trên .128** — Chặn phân tích lại buổi đã có nhận xét (`cca4056`), phân biệt lỗi quyền tải Drive (`14f5eb9`), thẻ học viên gọn, sửa tiền hoàn trên trang chủ. Phát hành `cca4056` phải kèm bản sửa tìm kiếm `ai_review_id` ở trên.
+
+**Session Review tiếng Anh · production .128 ngày 14/12** — Đã nâng cấp riêng `edu_session_review`, bao gồm định dạng tiếng Anh và bản dịch cho lịch riêng giáo viên. Kho riêng lưu 307/307 bản dịch nội bộ, khớp điểm và mốc dẫn chứng, một bản gốc thiếu căn cứ chấm điểm. Giữ tiếng Việt cho quản lý. 25 bảng gốc khớp, phục hồi 24 cron và worker, thêm cron dịch 2 phút/lần đã chạy. Đã thử link riêng và công khai 1366/390px, chưa kiểm duyệt thủ công toàn bộ lời dịch. Xem [runtime và khôi phục](REVIEW_WORKER_SHADOW.md#session-review-trên-lịch-riêng-giáo-viên--14122026). Đã đồng bộ mã về .105 cùng ngày, chưa push.
 
 Backup .128 tại `C:\KimAcademy\backups\teacher-english-20261214`, log `C:\KimAcademy\incoming\teacher-english-20261214\result.log`, kết quả UI D: `artifacts/teacher-english-20261214/ui.log`. Đã xóa bản JSON tạm sau đối chiếu.
 
@@ -64,7 +70,7 @@ và `artifacts/cambridge26/` trên D: và .105. Dữ liệu sự kiện không t
 
 ## Việc tiếp theo
 
-**Trước khi phát hành từ .105** — [Đối chiếu 5 file dịch nhận xét và bài kiểm thử](DEPLOY_CLAUDE_CODE.md#session-review-song-ngữ). Bản .128 đã bật dịch offline, .105 chưa nhận thay đổi này. Xem [tổng quan dành cho Claude](../CLAUDE.md) nếu cần chuyển giao toàn dự án.
+**Trước khi phát hành từ .105** — [Đối chiếu 5 file dịch nhận xét và bài kiểm thử](DEPLOY_CLAUDE_CODE.md#session-review-song-ngữ). Bản .128 đã bật dịch offline, .105 đã nhận mã ngày 14/12 và giữ cron tắt. Xem [tổng quan dành cho Claude](../CLAUDE.md) nếu cần chuyển giao toàn dự án.
 
 1. **Bàn giao máy 2** đang chờ username GitHub riêng. Chưa có xác nhận mời hoặc nhận quyền. Khi có username, chỉ cấp quyền hai repo Practice và Integration theo yêu cầu, không cấp vn-hrm. Kiểm tra nhánh hub/HUB-001 trước khi kết luận đã có báo cáo. Xem [quy trình máy 2](PRACTICE_HUB.md).
 2. **Nếu tiếp tục Odoo**, kiểm tra nhánh, diff chưa commit và môi trường đích. Không tự đưa bản P1, các thay đổi dev hoặc source trên máy 2 lên production. Push Git, nâng cấp addon và deploy là ba việc riêng.
