@@ -20,6 +20,7 @@ class TestSessionTimeRange(TransactionCase):
         session = self.env['edu.session'].create({'date':'2052-01-02','teacher_id':teacher.id,
             'time_start':20.5,'time_end':21,'student_hours':1,'teacher_hours':.5,
             'attendee_ids':[(0,0,{'student_id':student.id})]})
+        session.action_confirm_taught()
         # Editing the start must leave the selected endpoint alone, including midnight.
         session.time_end = 20.5
         with Form(session) as form:

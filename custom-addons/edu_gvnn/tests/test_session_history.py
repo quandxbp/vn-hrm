@@ -28,7 +28,7 @@ class TestSessionHistory(TransactionCase):
         tracked = messages.tracking_value_ids
         state = tracked.filtered(lambda value: value.field_id.name == 'state')
         video = tracked.filtered(lambda value: value.field_id.name == 'youtube_url')
-        self.assertEqual((state.old_value_char, state.new_value_char), ('Đã dạy', 'Nghỉ buổi học'))
+        self.assertEqual((state.old_value_char, state.new_value_char), ('Chưa dạy', 'Nghỉ buổi học'))
         self.assertEqual(video.new_value_char, 'https://youtu.be/historytest')
         self.assertEqual(state.mail_message_id.author_id, self.env.user.partner_id)
         self.assertTrue(state.mail_message_id.date)
