@@ -2,6 +2,8 @@
 
 ## Hiện trạng nhanh — 14/12/2026
 
+**Tạo Video Highlight · mã ở `D:`, chưa commit/deploy, 14/12** — Odoo gửi đoạn nổi bật cho Kim Worker cắt MP4, giữ 30 ngày. Odoo 505/505 test trên DB trống ở .105 (đã xóa DB), worker 10 test mới và 38 test cũ đạt, đã cắt thật bằng video tự tạo. Chưa xem giao diện trên trình duyệt, chưa thử video Drive thật. Đọc [thiết kế và thứ tự deploy](REVIEW_WORKER_SHADOW.md) trước khi đưa lên .36/.128.
+
 **Tiền hoàn và báo cáo AI hiện hành · dev .105 ngày 14/12** — Ô "Dòng tiền sau chi" trên trang chủ lấy đúng `cash_flow` của báo cáo tài chính nên đã trừ tiền hoàn, màn chi tiết của ô này có đủ phiếu hoàn và số liệu Excel. `edu.session.ai_review_id` có hàm tìm kiếm, hết log "Non-stored field". Sửa hai test còn giả định buổi mới là Đã dạy. DB trống đạt 496/496 test. Nâng cấp `edu_session_review,vnpt_hrm_dashboard`, dữ liệu giữ nguyên hash. DB dev chưa có phiếu hoàn nên số trên trang chủ không đổi. Chưa bấm thử giao diện bằng trình duyệt. Backup `artifacts/dev105-backups/before-20261214-223153.dump`, tệp gốc và log `artifacts/finance-review-fix-dev-20261214` trên .105. Còn lại: màn chi tiết của ô Tiền thu và Tổng chi chưa gồm số liệu Excel lịch sử mà ô đã cộng.
 
 **Session Review tiếng Anh · dev .105 ngày 14/12** — Đã đồng bộ 5 tệp dịch và 5 tệp kiểm tra từ `D:` (commit `9956ee7` và các commit liên quan, chưa push), nâng cấp riêng `edu_session_review`. Cron dịch tắt, chưa cài mô hình nên link riêng hiện thông báo chờ bằng tiếng Anh. Trên DB trống 491/493 test đạt, 2 ca lỗi có sẵn đã sửa ở đợt trên. Buổi học, điểm danh, báo cáo AI, phiếu thu và dòng lương giữ nguyên hash. Backup `artifacts/dev105-backups/before-20261214-182707.dump`, tệp gốc và log `artifacts/teacher-english-dev-20261214` trên .105.

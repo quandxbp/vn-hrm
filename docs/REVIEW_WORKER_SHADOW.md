@@ -115,6 +115,24 @@ Người quản lý muốn biết đoạn 2–5 phút dạy/tương tác tốt n
   bấm lại khi đã xong/lỗi tạo lượt mới, đang chạy thì không tạo thêm. Tuần đã khóa vẫn dùng được (chỉ đọc video,
   không ghi buổi học/lương).
 
+## Tạo Video Highlight (addon 17.0.1.9.0, 14/12/2026 — chưa deploy)
+
+Cắt các đoạn nổi bật thành MP4 để quản lý tải về. Không dùng AI, không đổi nhận xét, buổi học hay lương.
+
+- Nút **Tạo Video Highlight** (buổi học, form nhận xét) mở cửa sổ chọn đoạn và sửa mốc. Mốc AI gốc giữ nguyên.
+  Đoạn dài 5 giây–10 phút, tối đa 5 đoạn mỗi lần. Link Drive đổi sau khi phân tích thì bị chặn.
+- `edu.session.clip.job` là một tác vụ worker, `edu.session.clip` là từng clip. Đoạn cùng mốc đang cắt hoặc còn hạn
+  không cắt lại. Clip lỗi hoặc hết hạn có nút *Tạo lại*.
+- Chỉ gửi các phần video có đoạn được chọn qua `/v1/clips` (tối đa 2 GB mỗi phần). Cron riêng `cron_clips`,
+  khóa (87426, 1), không chờ lượt phân tích đang chạy.
+- Worker (`review_worker/clips.py`) có thư mục, DB và luồng riêng tại `<data_dir>/clips`. Mã hóa lại H.264/AAC để đúng mốc,
+  xóa video gốc khi cắt xong. Clip giữ 30 ngày tính từ lúc xong. Biến tùy chọn: `WORKER_CLIP_THREADS` (2),
+  `WORKER_CLIP_RETENTION_DAYS` (30).
+- Tải qua `/edu-highlight/clip/<id>`: chỉ quản lý đã đăng nhập, Odoo chuyển tiếp file và không giữ bản sao.
+- Bản worker cũ treo khi hai lượt gửi video chồng nhau (giữ khóa trong lúc chờ dữ liệu). Bản mới đã sửa.
+- **Thứ tự deploy bắt buộc:** worker .36 trước, upgrade `edu_review_shadow` sau, cuối cùng mới bật `cron_clips`.
+  Cron cài ở trạng thái tắt, khi tắt thì nút báo chưa bật và không xếp hàng.
+
 ## Đối chiếu học sinh: video – điểm danh – học sinh ngoài buổi (17.0.1.6.0, 01/12/2026)
 
 Người dùng yêu cầu: mọi học sinh trong buổi phải được xác nhận trên video, bất kể model; thiếu hoặc có tên

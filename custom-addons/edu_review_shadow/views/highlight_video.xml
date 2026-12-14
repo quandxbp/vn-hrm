@@ -1,0 +1,92 @@
+<odoo>
+    <record id="clip_wizard_form" model="ir.ui.view">
+        <field name="name">edu.session.clip.wizard.form</field>
+        <field name="model">edu.session.clip.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Tạo Video Highlight">
+                <p class="text-muted">Chọn đoạn cần cắt và chỉnh mốc nếu cần (phút:giây, tính từ đầu mỗi phần video).
+                    Mỗi đoạn thành một file MP4 riêng, dài từ 5 giây đến 10 phút.</p>
+                <field name="session_id" invisible="1"/>
+                <field name="line_ids" nolabel="1">
+                    <tree editable="bottom" create="0" delete="0">
+                        <field name="selected"/>
+                        <field name="part" string="Phần"/>
+                        <field name="start"/>
+                        <field name="end"/>
+                        <field name="length"/>
+                        <field name="ai_label" optional="show"/>
+                        <field name="preview_url" widget="url" text="YouTube" optional="show"/>
+                        <field name="reason" optional="hide"/>
+                    </tree>
+                </field>
+                <div class="alert alert-info mt-3" role="status">
+                    Clip được lưu 30 ngày rồi tự xóa, hãy tải về trước khi hết hạn. Xem lại clip và xin phép phụ huynh
+                    trước khi đăng nếu video có hình hoặc tên học sinh.
+                </div>
+                <footer>
+                    <button name="action_confirm" type="object" string="Tạo video" class="btn-primary" icon="fa-film"/>
+                    <button string="Đóng" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="clip_embedded_tree" model="ir.ui.view">
+        <field name="name">edu.session.clip.embedded.tree</field>
+        <field name="model">edu.session.clip</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0" decoration-danger="state == 'failed'"
+                  decoration-muted="state == 'done' and not downloadable">
+                <field name="state" column_invisible="1"/>
+                <field name="downloadable" column_invisible="1"/><field name="retryable" column_invisible="1"/>
+                <field name="label"/>
+                <field name="status"/>
+                <field name="expires_at" widget="date" invisible="not downloadable"/>
+                <button name="action_download" type="object" string="Tải xuống" icon="fa-download" class="btn-link"
+                        invisible="not downloadable"/>
+                <button name="action_retry" type="object" string="Tạo lại" icon="fa-refresh" class="btn-link"
+                        invisible="not retryable"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="review_form_highlight_video" model="ir.ui.view">
+        <field name="name">edu.session.review.form.highlight.video</field>
+        <field name="model">edu.session.review</field>
+        <field name="inherit_id" ref="edu_review_shadow.review_form_highlight"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_find_highlights']" position="after">
+                <button name="action_create_highlight_video" type="object" string="Tạo Video Highlight" icon="fa-film"
+                        invisible="state != 'done' or not highlight_count" groups="edu_gvnn.group_edu_manager"/>
+            </xpath>
+            <xpath expr="//field[@name='highlight_html']/.." position="after">
+                <div class="edu_review_section" invisible="not highlight_video_ids" groups="edu_gvnn.group_edu_manager">
+                    <h2>Video highlight</h2>
+                    <field name="highlight_video_ids" nolabel="1" readonly="1"
+                           context="{'tree_view_ref': 'edu_review_shadow.clip_embedded_tree'}"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="session_review_page_highlight_video" model="ir.ui.view">
+        <field name="name">edu.session.form.review.highlight.video</field>
+        <field name="model">edu.session</field>
+        <field name="inherit_id" ref="edu_review_shadow.session_review_page_highlight"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_find_highlights']" position="after">
+                <button name="action_create_highlight_video" type="object" string="Tạo Video Highlight" icon="fa-film"
+                        class="btn-outline-secondary" invisible="ai_review_state != 'done' or not ai_review_highlight_html"
+                        help="Cắt các đoạn nổi bật thành file MP4 để tải về."/>
+            </xpath>
+            <xpath expr="//field[@name='ai_review_highlight_html']/.." position="after">
+                <div class="edu_session_review_summary" invisible="not highlight_video_ids">
+                    <h4>Video highlight</h4>
+                    <field name="highlight_video_ids" nolabel="1" readonly="1"
+                           context="{'tree_view_ref': 'edu_review_shadow.clip_embedded_tree'}"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

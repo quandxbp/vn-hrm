@@ -373,9 +373,9 @@ class ReviewShadow(models.Model):
             spec['others'] = self.others_json or []
         return spec
 
-    def _metadata(self):
+    def _drive_parts(self, sources):
         parts = []
-        for source in self.session_id._review_sources():
+        for source in sources:
             file_id, resource_key = parse_drive_url(source['drive'])
             with self._drive(file_id, resource_key, params={
                     'fields': 'size,mimeType,md5Checksum,capabilities(canDownload)', 'supportsAllDrives': 'true'}) as r:
@@ -390,6 +390,10 @@ class ReviewShadow(models.Model):
                           'file_id': file_id, 'resource_key': resource_key or ''})
         if not parts or len(parts) > 10:
             raise ShadowError('parts_count', retry=False)
+        return parts
+
+    def _metadata(self):
+        parts = self._drive_parts(self.session_id._review_sources())
         self.write({'parts_json': parts, 'total_mb': sum(p['size'] for p in parts) // 2 ** 20})
 
     def _job(self, response):
@@ -408,15 +412,25 @@ class ReviewShadow(models.Model):
             return
         if not self.parts_json:
             self._metadata()
-        job = self._job(self._worker('PUT', '/v1/jobs/' + self.job_key, json=self._spec()))
+        base = '/v1/jobs/' + self.job_key
+        complete, sent = self._send_parts(base, self._spec(), self.parts_json, deadline)
+        self.uploaded_mb = sent // 2 ** 20
+        if not complete:
+            return
+        job = self._job(self._worker('POST', base + '/start'))
+        self.write({'state': 'waiting', 'worker_stage': job.get('stage') or job.get('state')})
+
+    def _send_parts(self, base, spec, parts, deadline):
+        """Create the worker job and stream Drive -> worker until done or `deadline`: (complete, bytes sent).
+        Also used for highlight clips; nothing is read from or written to `self` here."""
+        job = self._job(self._worker('PUT', base, json=spec))
         sent = 0
-        for part in self.parts_json:
+        for part in parts:
             state = job['parts'][str(part['number'])]
             offset = state['received']
             while not state['verified'] and offset < part['size']:
                 if time.monotonic() > deadline:
-                    self.uploaded_mb = (sent + offset) // 2 ** 20
-                    return
+                    return False, sent + offset
                 end = min(offset + CHUNK, part['size']) - 1
                 with self._drive(part['file_id'], part['resource_key'], stream=True,
                                  params={'alt': 'media', 'supportsAllDrives': 'true'},
@@ -426,7 +440,7 @@ class ReviewShadow(models.Model):
                     data = d.raw.read(end - offset + 2)
                 if len(data) != end - offset + 1:
                     raise ShadowError('drive_short_read')
-                u = self._worker('PUT', '/v1/jobs/%s/parts/%s' % (self.job_key, part['number']), data=data,
+                u = self._worker('PUT', '%s/parts/%s' % (base, part['number']), data=data,
                                  timeout=(10, 300), headers={'Content-Range': 'bytes %s-%s/%s' % (offset, end, part['size'])})
                 if u.status_code == 409 and u.json().get('error') == 'offset':
                     offset = int(u.json()['received'])   # lost response or parallel run: resume where the worker is
@@ -436,9 +450,7 @@ class ReviewShadow(models.Model):
                 state = self._job(u)['parts'][str(part['number'])]
                 offset = state['received']
             sent += part['size']
-        self.uploaded_mb = sent // 2 ** 20
-        job = self._job(self._worker('POST', '/v1/jobs/%s/start' % self.job_key))
-        self.write({'state': 'waiting', 'worker_stage': job.get('stage') or job.get('state')})
+        return True, sent
 
     def _poll(self):
         job = self._job(self._worker('GET', '/v1/jobs/' + self.job_key))
