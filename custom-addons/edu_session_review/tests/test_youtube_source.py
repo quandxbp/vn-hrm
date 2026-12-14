@@ -5,7 +5,7 @@ from unittest.mock import patch
 import requests
 
 from odoo import fields
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
 
 from ..models.review import ReviewError, ReviewPart
@@ -146,6 +146,22 @@ class TestYouTubeReviewSource(TransactionCase):
         drive.assert_called_once()
         self.get.assert_not_called()
 
+    def test_manager_can_read_youtube_review_without_access_to_private_file_id(self):
+        self.env['edu.video.job'].create({'session_id': self.session.id, 'state': 'done',
+            'source_url': self.session.google_drive_url, 'file_id': self.part.file_id, 'video_url': URL})
+        self.ready()
+        self.review.state = 'done'
+        manager = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'YouTube Review Manager', 'login': 'youtube-review-manager',
+            'groups_id': [fields.Command.set([self.env.ref('edu_gvnn.group_edu_manager').id])]})
+        self.review.invalidate_recordset(['source_current'])
+        self.get.reset_mock()
+        visible = self.review.with_user(manager).read(['source_current'])
+        self.assertTrue(visible[0]['source_current'])
+        with self.assertRaises(AccessError):
+            self.part.with_user(manager).read(['file_id'])
+        self.get.assert_not_called()
+
     def test_mixed_parts_keep_number_and_timestamps(self):
         part = self.env['edu.session.recording.part'].create({'session_id': self.session.id,
             'google_drive_url': 'https://drive.google.com/file/d/extra_source_part/view', 'number': 2})
@@ -251,7 +267,7 @@ class TestYouTubeReviewSource(TransactionCase):
         self.assertTrue(self.review.source_current)
         self.session.youtube_url = 'https://youtu.be/newVIDEO123'
         self.assertFalse(self.review.source_current)
-        self.assertNotEqual(self.session._queue_ai_review(), self.review)
+        self.assertEqual(self.session._queue_ai_review(), self.review)
         self.part.input_source = 'drive'
         self.assertTrue(self.review.source_current)
 

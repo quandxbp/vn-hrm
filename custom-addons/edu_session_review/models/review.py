@@ -117,6 +117,7 @@ class SessionReview(models.Model):
     attempts = fields.Integer(readonly=True)
     next_attempt = fields.Datetime(readonly=True)
     analysis_started = fields.Boolean(copy=False)
+    lesson_review_done = fields.Boolean(related='session_id.ai_review_done')
     cleanup_pending = fields.Boolean('Chờ dọn dữ liệu tạm', default=False, copy=False)
     summary = fields.Text('Nhận xét tổng quát', readonly=True)
     sufficient_data = fields.Boolean('Đủ dữ liệu ước lượng thời gian', readonly=True)
@@ -461,6 +462,8 @@ class SessionReview(models.Model):
         """Retry a create that Gemini explicitly rejected, without making a new review."""
         self._manager()
         for review in self:
+            if review.lesson_review_done:
+                raise UserError('Buổi học đã có nhận xét AI thành công.')
             self.env.cr.execute('SELECT pg_try_advisory_xact_lock(%s, %s)', [LOCK, review.id])
             if not self.env.cr.fetchone()[0]:
                 raise UserError('Tác vụ đang xử lý, hãy thử lại sau.')
@@ -538,6 +541,9 @@ class SessionReview(models.Model):
     @api.model
     def _due_review_domain(self):
         return [('state', 'in', ['queued', 'processing', 'analyzing']),
+                '|', ('session_id.ai_review_done', '=', False),
+                '&', '&', '&', '&', ('analysis_started', '=', False), ('batch_name', '=', False),
+                ('batch_token', '=', False), ('provider_response', '=', False), ('result_json', '=', False),
                 '|', ('session_id.week_id', '=', False), ('session_id.week_id.is_locked', '=', False),
                 '|', ('next_attempt', '=', False), ('next_attempt', '<=', fields.Datetime.now())]
 
@@ -583,6 +589,13 @@ class SessionReview(models.Model):
                         review.session_id._check_week_unlocked()
                     except UserError:
                         break  # Do not fail/retry or reset an existing provider receipt.
+                    if review.lesson_review_done:
+                        if not (review.analysis_started or review.batch_name or review.batch_token
+                                or review.provider_response or review.result_json):
+                            review.write({'state': 'cancelled', 'cleanup_pending': True,
+                                          'immediate_until': False})
+                            review._checkpoint()
+                        break
                     if review._expired():
                         raise UserError('Tác vụ phân tích quá hạn. Hãy kiểm tra kết quả trên Gemini trước khi phân tích lại.')
                     progressed = review._step()

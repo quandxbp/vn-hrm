@@ -68,12 +68,19 @@ class ImmediateSession(models.Model):
 
     def action_analyze_now(self):
         self._check_immediate_access()
+        selected = self.sudo().ai_review_id
+        if selected.state == 'done':
+            return selected.get_formview_action()
         wizard = self.env['edu.session.review.now.wizard'].create({'session_id': self.id})
         return {'type': 'ir.actions.act_window', 'name': 'Phân tích ngay',
             'res_model': wizard._name, 'res_id': wizard.id, 'view_mode': 'form', 'target': 'new'}
 
     def _request_immediate_review(self, model):
         self._check_immediate_access()
+        self.invalidate_recordset(['ai_review_id', 'ai_review_ids'])
+        current = self.ai_review_id.sudo()
+        if current.state == 'done':
+            return current
         config = self.env.ref('edu_video.config_default').sudo()
         neutralized = self.env['ir.config_parameter'].sudo().get_param('database.is_neutralized')
         if str(neutralized).lower() in ('true', '1', 'yes'):
@@ -87,9 +94,6 @@ class ImmediateSession(models.Model):
         if not cron.active:
             raise UserError('Worker AI đang tạm dừng. Hãy nhờ quản trị viên bật lại trước khi phân tích ngay.')
 
-        self.env.cr.execute('SELECT id FROM edu_session WHERE id=%s FOR UPDATE', [self.id])
-        self.invalidate_recordset(['ai_review_id', 'ai_review_ids'])
-        current = self.ai_review_id.sudo()
         # Include historical unknown attempts, not just the currently displayed row.
         unknown = self.ai_review_ids.sudo().filtered(
             lambda r: r.analysis_started and not r.provider_response and not r.result_json)

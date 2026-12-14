@@ -126,7 +126,7 @@ class YouTubeReviewPart(models.Model):
             return False
         # A retained old YouTube link must not override a replacement Drive file.
         jobs = session.video_job_ids.filtered(lambda j: youtube_id(j.video_url) == video)
-        if jobs and not any(j.file_id == self.file_id for j in jobs):
+        if jobs and self.sudo().file_id not in jobs.mapped('file_id'):
             return False
         return video, 'https://www.youtube.com/watch?v=' + video
 

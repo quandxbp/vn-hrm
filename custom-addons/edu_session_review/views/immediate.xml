@@ -29,7 +29,7 @@
         <field name="arch" type="xml">
             <xpath expr="//div[hasclass('edu_session_review_actions')]" position="inside">
                 <button name="action_analyze_now" type="object" string="Phân tích ngay" icon="fa-bolt"
-                    class="btn-secondary" groups="edu_gvnn.group_edu_manager" invisible="state == 'cancel' or week_locked"/>
+                    class="btn-secondary" groups="edu_gvnn.group_edu_manager" invisible="state == 'cancel' or week_locked or ai_review_state == 'done'"/>
             </xpath>
         </field>
     </record>
@@ -40,7 +40,7 @@
         <field name="arch" type="xml">
             <xpath expr="//header/button[@name='action_cancel']" position="before">
                 <button name="action_analyze_now" type="object" string="Phân tích ngay" icon="fa-bolt"
-                    class="btn-primary" groups="edu_gvnn.group_edu_manager"/>
+                    class="btn-primary" groups="edu_gvnn.group_edu_manager" invisible="lesson_review_done"/>
             </xpath>
             <xpath expr="//sheet/group[1]" position="before">
                 <field name="immediate_active" invisible="1"/>

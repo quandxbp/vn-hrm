@@ -118,14 +118,16 @@ class TestImmediateReview(TransactionCase):
         self.assertEqual(review.night_history[-1]['attempts'], 4)
         self.assertEqual(review.night_history[-1]['error_type'], 'HTTP_503')
 
-    def test_completed_result_is_kept_and_new_request_is_separate(self):
+    def test_completed_result_opens_without_creating_or_triggering_work(self):
         old = self.session._queue_ai_review()
+        wizard = self.wizard()
         old.write({'state': 'done', 'analysis_started': True, 'result_json': {'summary': 'old result'}})
-        new = self.request()
-        self.assertNotEqual(old, new)
+        self.assertEqual(self.session.action_analyze_now()['res_id'], old.id)
+        self.assertEqual(wizard.action_confirm()['res_id'], old.id)
         self.assertEqual(old.result_json, {'summary': 'old result'})
         self.assertEqual(old.state, 'done')
-        self.assertEqual(len(self.session.ai_review_ids), 2)
+        self.assertEqual(len(self.session.ai_review_ids), 1)
+        self.trigger.assert_not_called()
 
     def test_uncertain_or_saved_failed_response_never_gets_replaced(self):
         for values in [dict(analysis_started=True), dict(provider_response={'saved': 'response'})]:
@@ -138,13 +140,12 @@ class TestImmediateReview(TransactionCase):
             self.assertFalse(old.immediate_until)
         self.network.assert_not_called()
 
-    def test_historical_unknown_attempt_still_blocks_even_if_latest_is_done(self):
+    def test_historical_unknown_attempt_is_preserved_when_viewing_completed_result(self):
         old = self.session._queue_ai_review()
         old.write({'state': 'failed', 'analysis_started': True})
         latest = self.session._queue_ai_review(force=True)
         latest.write({'state': 'done', 'result_json': {'summary': 'latest'}})
-        with self.assertRaises(UserError):
-            self.request()
+        self.assertEqual(self.session.action_analyze_now()['res_id'], latest.id)
         self.assertTrue(old.analysis_started)
         self.assertEqual(len(self.session.ai_review_ids), 2)
 

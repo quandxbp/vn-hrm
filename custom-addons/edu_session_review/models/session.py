@@ -44,10 +44,10 @@ class SessionReviewLink(models.Model):
 
     ai_review_ids = fields.One2many('edu.session.review', 'session_id', 'Lịch sử nhận xét AI',
                                     groups='edu_gvnn.group_edu_manager')
-    ai_review_id = fields.Many2one('edu.session.review', compute='_compute_ai_review', store=True,
+    ai_review_id = fields.Many2one('edu.session.review', compute='_compute_ai_review', compute_sudo=True,
                                    groups='edu_gvnn.group_edu_manager')
     ai_review_state = fields.Selection(related='ai_review_id.state', groups='edu_gvnn.group_edu_manager')
-    ai_review_done = fields.Boolean('Đã có nhận xét', compute='_compute_ai_review', store=True,
+    ai_review_done = fields.Boolean('Đã có nhận xét', compute='_compute_ai_review_done', store=True,
         groups='edu_gvnn.group_edu_manager',
         help='Tự đánh dấu khi có ít nhất một báo cáo AI hoàn tất trong lịch sử buổi học.')
     ai_review_current = fields.Boolean(related='ai_review_id.source_current', groups='edu_gvnn.group_edu_manager')
@@ -170,7 +170,12 @@ class SessionReviewLink(models.Model):
     @api.depends('ai_review_ids', 'ai_review_ids.state')
     def _compute_ai_review(self):
         for session in self:
-            session.ai_review_id = session.ai_review_ids.sorted('id', reverse=True)[:1]
+            reports = session.ai_review_ids.sorted('id', reverse=True)
+            session.ai_review_id = reports.filtered(lambda review: review.state == 'done')[:1] or reports[:1]
+
+    @api.depends('ai_review_ids', 'ai_review_ids.state')
+    def _compute_ai_review_done(self):
+        for session in self:
             session.ai_review_done = any(review.state == 'done' for review in session.ai_review_ids)
 
     def _review_sources(self):
@@ -184,6 +189,11 @@ class SessionReviewLink(models.Model):
     def _queue_ai_review(self, force=False):
         self.ensure_one()
         self._check_week_unlocked()
+        # The week guard also locks the session row. Re-read after waiting for it.
+        self.invalidate_recordset(['ai_review_id', 'ai_review_ids'])
+        selected = self.sudo().ai_review_id
+        if selected.state == 'done':
+            return selected
         config = self.env.ref('edu_video.config_default').sudo()
         config._review_ready()
         sources = self._review_sources()
@@ -191,16 +201,12 @@ class SessionReviewLink(models.Model):
             raise UserError('Cần buổi học chưa nghỉ và có ít nhất một link Drive để phân tích.')
         if len(sources) > 10:
             raise UserError('Một báo cáo hỗ trợ tối đa 10 phần video.')
-        # Serialize manual and automatic requests, including different users.
-        self.env.cr.execute('SELECT id FROM edu_session WHERE id=%s FOR UPDATE', [self.id])
         signature = self._review_signature()
         Review = self.env['edu.session.review'].sudo()
         previous = Review.search([('session_id', '=', self.id), ('source_signature', '=', signature)], limit=1)
         roster = self._review_roster()
         planned = max(0, (self.time_end - self.time_start) * 60)
-        if previous and (previous.state in ('queued', 'processing', 'analyzing') or
-                not force and previous.state == 'done' and previous.source_current and previous.prompt_version == '2.1'
-                and (previous.roster_snapshot or []) == roster and previous.planned_minutes == planned):
+        if previous.state in ('queued', 'processing', 'analyzing'):
             return previous
         Review.search([('session_id', '=', self.id), ('state', '=', 'queued'),
                        ('source_signature', '!=', signature)]).write({'state': 'cancelled', 'cleanup_pending': True})

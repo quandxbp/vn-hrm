@@ -67,15 +67,16 @@
                     <button name="action_resume_batch" type="object" string="Lấy lại kết quả tác vụ cũ"
                             invisible="state != 'failed' or execution_mode != 'batch' or not analysis_started or batch_cleaned"/>
                     <button name="action_retry_batch_submission" type="object" string="Gửi lại tác vụ nền" class="btn-primary"
-                            invisible="not can_retry_batch_submission"/>
+                            invisible="lesson_review_done or not can_retry_batch_submission"/>
                     <button name="action_cancel" type="object" string="Hủy phân tích" invisible="state in ['done','failed','cancelled']"/>
                     <button name="action_reanalyze" type="object" string="Phân tích lại" class="btn-primary"
-                            invisible="state not in ['done','failed','cancelled'] or can_retry_batch_submission"/>
+                            invisible="lesson_review_done or state not in ['failed','cancelled'] or can_retry_batch_submission"/>
                     <field name="state" widget="statusbar" statusbar_visible="queued,processing,analyzing,done"/>
                 </header>
                 <sheet>
                     <field name="analysis_started" invisible="1"/><field name="batch_cleaned" invisible="1"/>
                     <field name="can_retry_batch_submission" invisible="1"/>
+                    <field name="lesson_review_done" invisible="1"/>
                     <group><field name="execution_mode"/>
                         <field name="batch_name" invisible="execution_mode != 'batch'"/>
                         <field name="batch_status" invisible="execution_mode != 'batch'"/>
@@ -195,7 +196,7 @@
         <field name="arch" type="xml">
             <xpath expr="//sheet/notebook" position="before">
                 <div groups="edu_gvnn.group_edu_manager"
-                     invisible="not ai_review_id or ai_review_state != 'done' or not ai_review_current">
+                     invisible="not ai_review_id or ai_review_state != 'done'">
                     <field name="ai_review_teaching_percent" invisible="1"/>
                     <field name="ai_review_sufficient_data" invisible="1"/>
                     <field name="ai_review_duration_warning" invisible="1"/>
@@ -223,19 +224,19 @@
                                         class="btn-primary" invisible="ai_review_id or state == 'cancel' or week_locked"
                                         help="Gửi video Drive của buổi học đến Gemini để tạo nhận xét."/>
                                 <button name="action_analyze_lesson" type="object" string="Phân tích lại" icon="fa-refresh"
-                                        class="btn-outline-secondary" invisible="not ai_review_id or state == 'cancel' or week_locked or ai_review_state in ['queued','processing','analyzing']"
+                                        class="btn-outline-secondary" invisible="not ai_review_id or state == 'cancel' or week_locked or ai_review_state in ['queued','processing','analyzing','done']"
                                         help="Tạo một lần đánh giá mới từ các video Drive hiện tại."/>
                             </div>
                         </div>
                         <div class="edu_session_review_status" invisible="not ai_review_id">
-                            <span>PHÂN TÍCH MỚI NHẤT</span>
+                            <span>NHẬN XÉT AI</span>
                             <field name="ai_review_state" widget="badge" nolabel="1"
                                    decoration-success="ai_review_state == 'done'" decoration-danger="ai_review_state == 'failed'"
                                    decoration-info="ai_review_state in ['queued','processing','analyzing']"
                                    decoration-muted="ai_review_state == 'cancelled'"/>
                         </div>
                         <div class="alert alert-warning" role="alert" invisible="not ai_review_id or ai_review_current">
-                            Video, danh sách học sinh hoặc thời lượng theo lịch đã thay đổi. Hãy phân tích lại để đối chiếu dữ liệu mới.
+                            Dữ liệu buổi học đã thay đổi so với lúc tạo báo cáo.
                         </div>
                         <div class="edu_session_review_empty" invisible="ai_review_id">
                             <span class="fa fa-file-text-o" aria-hidden="true"/>

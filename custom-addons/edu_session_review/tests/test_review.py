@@ -102,11 +102,12 @@ class TestSessionReview(TransactionCase):
         self.assertFalse(self.session.ai_review_done)
         self.review.state = 'done'
         self.assertTrue(self.session.ai_review_done)
-        newer = self.session._queue_ai_review(force=True)
-        self.assertEqual(self.session.ai_review_id, newer)
+        newer = self.review.copy({'state': 'cancelled'})
+        self.assertEqual(self.session.ai_review_id, self.review)
         self.assertTrue(self.session.ai_review_done)
         self.review.unlink()
         self.assertFalse(self.session.ai_review_done)
+        self.assertEqual(self.session.ai_review_id, newer)
 
     def test_v2_content_start_and_score_are_calculated(self):
         values = validate_report(report_v2(), {1: 120}, require_v2=True)
@@ -219,13 +220,33 @@ class TestSessionReview(TransactionCase):
         values = validate_report(data, {1: 120, 3: 60})
         self.assertAlmostEqual(values['teaching_percent'], 140 / 180 * 100)
 
-    def test_manual_duplicate_and_new_version_existing_youtube(self):
+    def test_manual_and_automatic_requests_use_completed_review(self):
         self.assertEqual(self.session._queue_ai_review(force=True), self.review)
         self.review.state = 'done'
         self.assertEqual(self.session._queue_ai_review(), self.review)
-        new = self.session._queue_ai_review(force=True)
-        self.assertNotEqual(new, self.review)
+        duplicate = self.review.copy({'state': 'failed'})
+        self.assertEqual(self.session._queue_ai_review(force=True), self.review)
+        self.assertEqual(duplicate.action_reanalyze()['res_id'], self.review.id)
+        self.config.review_auto = True
+        self.session.google_drive_url = 'https://drive.google.com/file/d/updated_after_review/view'
+        self.assertEqual(self.session.ai_review_ids, duplicate | self.review)
+        self.assertFalse(self.review.source_current)
         self.assertEqual(self.session.youtube_url, 'https://youtu.be/alreadydone')
+
+    def test_worker_retires_unsent_duplicate_and_preserves_sent_attempt(self):
+        self.env['ir.config_parameter'].sudo().set_param('database.is_neutralized', 'False')
+        self.review.state = 'done'
+        duplicate = self.review.copy({'state': 'queued'})
+        submitted = self.review.copy({'state': 'analyzing', 'analysis_started': True})
+        self.assertFalse(submitted.search(submitted._due_review_domain() + [('id', '=', submitted.id)]))
+        with patch.object(type(self.review), '_next_due_review', return_value=duplicate), \
+                patch.object(type(self.review), '_step') as step:
+            self.review._cron_process()
+            step.assert_not_called()
+        self.assertEqual(duplicate.state, 'cancelled')
+        self.assertTrue(duplicate.cleanup_pending)
+        self.assertTrue(submitted.analysis_started)
+        self.assertEqual(self.session.ai_review_id, self.review)
 
     def test_auto_new_sources_and_stale_reports(self):
         self.config.review_auto = True
