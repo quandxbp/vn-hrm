@@ -2,7 +2,7 @@ import hashlib
 from datetime import timedelta
 from unittest.mock import patch
 
-from odoo import fields
+from odoo import Command, fields
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
 
@@ -10,6 +10,29 @@ from odoo.addons.edu_review_shadow.models import shadow as shadow_module
 
 VIDEO = bytes(range(256)) * 4096          # 1 MiB fake video; never leaves the test
 MD5 = hashlib.md5(VIDEO).hexdigest()
+
+
+@tagged('post_install', '-at_install')
+class TestShadowMenuVisibility(TransactionCase):
+    def test_debug_shows_shadow_menus_only_with_normal_menu_permissions(self):
+        target = {
+            self.env.ref('edu_review_shadow.menu_shadow').id,
+            self.env.ref('edu_review_shadow.menu_review_highlight').id,
+        }
+        youtube = self.env.ref('edu_video.menu_video_job').id
+        for role in ('manager', 'staff'):
+            user = self.env['res.users'].with_context(no_reset_password=True).create({
+                'name': 'Shadow menu test %s' % role,
+                'login': 'shadow-menu-test-%s' % role,
+                'groups_id': [Command.set([self.env.ref('edu_gvnn.group_edu_%s' % role).id])],
+            })
+            menus = self.env['ir.ui.menu'].with_user(user)
+            normal = menus._visible_menu_ids(debug=False)
+            debug = menus._visible_menu_ids(debug=True)
+            self.assertFalse(target.intersection(normal))
+            self.assertEqual(target.intersection(debug), target if role == 'manager' else set())
+            if role == 'manager':
+                self.assertIn(youtube, normal)
 
 
 class Response:
@@ -235,6 +258,17 @@ class TestOfficialWorkerReview(ShadowBase):
                                              **job)
         with patch.object(shadow_module, 'validate_report', return_value=dict(self.VALUES)):
             self.advance(row)
+
+    def test_schedule_shows_only_current_worker_drive_issue(self):
+        row = self.Shadow._queue_official()
+        row.write({'state': 'failed', 'error': 'drive_download_denied'})
+        page = self.env['edu.public.schedule']
+        self.assertIn('Download is disabled', page._schedule_drive_errors(self.session)[self.session.id][0])
+        row.error = 'worker:invalid_result'
+        self.assertFalse(page._schedule_drive_errors(self.session))
+        row.error = 'drive_metadata_http_404'
+        row.source_signature = 'old_source'
+        self.assertFalse(page._schedule_drive_errors(self.session))
 
     def test_creates_one_done_report_and_keeps_failed_attempt(self):
         row = self.Shadow._queue_official()

@@ -382,8 +382,10 @@ class ReviewShadow(models.Model):
                 if r.status_code != 200:
                     raise ShadowError('drive_metadata_http_%s' % r.status_code, retry=r.status_code >= 500)
                 info = r.json()
-            if not info.get('capabilities', {}).get('canDownload') or not info.get('md5Checksum'):
-                raise ShadowError('drive_not_downloadable', retry=False)
+            if info.get('capabilities', {}).get('canDownload') is False:
+                raise ShadowError('drive_download_denied', retry=False)
+            if not info.get('md5Checksum'):
+                raise ShadowError('drive_not_ready', retry=False)
             parts.append({'number': source['number'], 'size': int(info['size']), 'md5': info['md5Checksum'],
                           'file_id': file_id, 'resource_key': resource_key or ''})
         if not parts or len(parts) > 10:

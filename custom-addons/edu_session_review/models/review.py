@@ -750,8 +750,10 @@ class ReviewPart(models.Model):
         total = sum((self.review_id.part_ids - self).mapped('total_bytes')) + size
         if not 0 < size or total > config.review_max_mb * 1024 ** 2:
             raise UserError('Tổng dung lượng video vượt giới hạn phân tích hoặc file rỗng.')
-        if not info.get('mimeType', '').startswith('video/') or not info.get('capabilities', {}).get('canDownload') or not info.get('md5Checksum'):
-            raise UserError('Drive chưa sẵn sàng hoặc tài khoản không được tải file video này.')
+        if info.get('capabilities', {}).get('canDownload') is False:
+            raise UserError('Tài khoản Drive không có quyền tải video này.')
+        if not info.get('mimeType', '').startswith('video/') or not info.get('md5Checksum'):
+            raise UserError('File Drive không phải video được hỗ trợ hoặc chưa sẵn sàng.')
         self.write({'total_bytes': size, 'mime_type': info['mimeType'], 'checksum': info['md5Checksum']})
 
     def _download(self):
