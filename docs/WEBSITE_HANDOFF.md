@@ -1,4 +1,37 @@
-# Bàn giao Kim Website — 23/10/2026
+# Cấu hình và cấu trúc Kim Website
+
+Hiện trạng production: [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md), server
+[.128](KIMACADEMY_SERVER_128.md), module `edu_landing` 17.0.1.10.0.
+Các mốc phát triển dưới đây giải thích thiết kế website, không phải trạng thái deploy hiện tại.
+
+## Sự kiện & Trải nghiệm — dev .105 và production .128, 13/12/2026
+
+Đã phát hành [Cambridge 2026](https://kimacademy.uk/su-kien/le-trao-chung-chi-cambridge-2026) ID 3 trên .128, đủ 602 ảnh và 3 video. Không nhập lại. Gói và log production tại `C:\KimAcademy\incoming\web-cambridge-20261213`, backup cùng tên trong `backups`. Xem mốc production trong PROJECT_HANDOFF.
+
+- `edu_landing` 17.0.1.11.0. Menu **Kim Website → Sự kiện & Trải nghiệm** dùng lại album
+  Hoạt động lớp học có đường dẫn. Nhập tên, slug, ngày, địa điểm, giới thiệu và bài viết.
+  Bật Xuất bản để hiện ở `/su-kien` và `/su-kien/<slug>`. Trang chủ ưu tiên sự kiện nổi bật
+  mới nhất dưới banner. Khi chỉ có một sự kiện nổi bật, danh sách phía dưới tự ẩn.
+- Chọn **Hiện trong album công khai** cho từng ảnh. Ảnh đầu tiên theo thứ tự là ảnh bìa.
+  **Highlight** vẫn dành riêng cho slideshow lớp học. Không đưa ghi chú nội bộ vào bài viết.
+  Nút tải cung cấp bản web. Liên kết Google Photos mở album đầy đủ nếu đã điền.
+- Video đầu tiên là video chính. Trên dev, video chính lớn bên trái và hai video nhỏ bên phải ở desktop,
+  video chính nằm trên hai video còn lại ở tablet. Chọn nguồn, nhập ID và chọn ảnh đại diện.
+  Dev đã đổi nguồn 3 video sang YouTube ngày 13/12 theo tiêu đề, giữ thứ tự và ảnh đại diện.
+  Video tổng hợp `ymxfImBs2bQ`, Mr. Michael Smithson `Ce9Von3AtKY`, Mrs. Gem `ycVUxsId5XI`.
+  Bản lưu trước đổi trên .105 tại `artifacts/cambridge26/before-youtube13.csv`. Giữ tích hợp dev tắt.
+- [Lễ trao chứng chỉ Cambridge 2026 trên dev](https://dev.kimacademy.uk/su-kien/le-trao-chung-chi-cambridge-2026)
+  là sự kiện ID 3 trên dev. Ngày 13/12 đã nhập đủ 602 ảnh (352.246.214 byte gồm thumbnail),
+  giữ 50 ảnh tuyển chọn đầu tiên, không thêm vào 6 Highlight. Hiện 20 ảnh đầu, nút Xem thêm ảnh
+  mở tiếp từng 20 ảnh, trình xem lớn duyệt cả album. Chỉ tải đồng thời 4 ảnh thu nhỏ gần vùng xem
+  để tránh hết kết nối DB khi bấm nhanh.
+  Backup .105 trước nhập `before-20261213-220629.dump`, sau nhập trước nâng cấp cuối
+  `before-20261213-221504.dump`. Giữ gói ảnh và filestore riêng với bản dump.
+  Khi triển khai sang môi trường khác cần chuyển riêng nội dung, ảnh và video theo slug.
+  Script nhập trong artifacts chỉ dùng trên DB neutralized. Không đưa script chứa liên kết chia sẻ vào Git.
+- Kiểm tra và gói ảnh tại `artifacts/cambridge26/` trên D:. Biên nhận nâng cấp và nhập dữ liệu
+  tại `artifacts/cambridge26/` trên .105. Backup trong `artifacts/dev105-backups/`.
+  Cảnh báo có sẵn cần lưu ý gồm thiếu module `vnpt_hrm_attendance` và font SVN-BebasNeuePro.
 
 ## Cập nhật ảnh thật — 25/10/2026
 
@@ -60,13 +93,9 @@ Các phần dưới đây giữ lại bàn giao và quyết định thiết kế
 
 ## Đọc trước khi làm tiếp
 
-Đây là trạng thái cuối cùng của đợt thay đổi sau commit `c828b80`, trên nhánh `feature/edu-gvnn`. Khi các ghi chú trung gian trong `CLAUDE.md` khác tài liệu này, dùng trạng thái trong tài liệu này.
-
-- Module website: `custom-addons/edu_landing`, phiên bản **17.0.1.7.0**.
-- Đã nâng cấp và kiểm tra bản cuối trên DB local **`odoo`**, Odoo tại `http://localhost:8069`.
-- DB `odoo` hiện có `edu_landing`, `edu_gvnn`, `vnpt_hrm_dashboard` ở trạng thái installed.
-- DB `gvnn` trên máy này khác bản bàn giao GVNN trước: `edu_landing` installed, `edu_gvnn` uninstalled, dashboard `to install`; đã gặp cảnh báo thiếu các module HRM cũ. Không coi DB này là bản website đã kiểm tra cuối cùng.
-- Chưa triển khai các thay đổi trong đợt này lên website public. Git chỉ chứa mã nguồn và ảnh mẫu; dữ liệu nội dung đang sửa trong Odoo không được đẩy cùng Git.
+Module website nằm ở `custom-addons/edu_landing`. Git chứa mã nguồn/ảnh mẫu; dữ liệu
+nội dung nhập trong Odoo nằm trong DB và filestore, không tự chuyển theo Git.
+DB vận hành hiện tại là `kimacademy`; không chọn DB `odoo`/`gvnn` từ các lần thử cũ.
 
 ## 1. Menu cấu hình chung
 
@@ -76,6 +105,7 @@ Các phần dưới đây giữ lại bàn giao và quyết định thiết kế
 |---|---|---|
 | Khóa học | `edu.landing.course` / `edu_landing.course_action` | Chức năng cũ, chuyển vị trí menu |
 | Hoạt động lớp học | `edu.landing.activity.event` / `edu_landing.activity_action` | Sự kiện, album và chọn ảnh Highlight |
+| Sự kiện & Trải nghiệm (dev) | `edu.landing.activity.event` / `edu_landing.event_public_action` | Trang sự kiện, ảnh, video và xuất bản |
 | Học viên tiêu biểu | `edu.landing.student` / `edu_landing.student_showcase_action` | Hồ sơ/thành tích học viên trên website |
 | Giáo viên | `edu.landing.teacher` / `edu_landing.teacher_showcase_action` | Hồ sơ giáo viên trên website |
 
@@ -197,7 +227,8 @@ Seed một lần 4 hồ sơ mẫu cũ, marker `edu_landing.teacher_samples_creat
 
 ## 8. Triển khai / làm tiếp trên máy khác
 
-Đọc `CLAUDE.md` cho cách khởi động Docker. Với database đã cài module:
+Đọc [runbook .128](KIMACADEMY_SERVER_128.md) cho production, bao gồm backup và
+pause/checkpoint trước restart. Các lệnh sau chỉ minh họa **local**, với DB đã cài module:
 
 ```powershell
 docker compose up -d

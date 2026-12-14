@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Kim Academy: Website',
-    'version': '17.0.1.10.0',
+    'version': '17.0.1.11.0',
     'summary': 'Trang giới thiệu trung tâm tiếng Anh, form đăng ký tư vấn đổ vào CRM',
     'description': """
 Trang chủ cho trung tâm tiếng Anh dựng trên Odoo Website (bản Community).
@@ -24,6 +24,7 @@ Form đăng ký tạo lead trong CRM.
         'views/backend_menus.xml',
         'views/course_views.xml',
         'views/activity_views.xml',
+        'views/events.xml',
         'views/student_showcase_views.xml',
         'views/teacher_showcase_views.xml',
         'views/website_registration_views.xml',
@@ -50,6 +51,8 @@ Form đăng ký tạo lead trong CRM.
             'edu_landing/static/src/scss/about.scss',
             'edu_landing/static/src/scss/home.scss',
             'edu_landing/static/src/scss/activities.scss',
+            'edu_landing/static/src/scss/events.scss',
+            'edu_landing/static/src/js/events.js',
             'edu_landing/static/src/scss/careers.scss',
             'edu_landing/static/src/scss/course.scss',
             'edu_landing/static/src/scss/contact.scss',

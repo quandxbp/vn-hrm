@@ -8,6 +8,7 @@ access_landing_activity_public,Published activity public,model_edu_landing_activ
 access_landing_activity_portal,Published activity portal,model_edu_landing_activity,base.group_portal,1,0,0,0
 access_landing_activity_user,Published activity internal,model_edu_landing_activity,base.group_user,1,0,0,0
 access_landing_activity_event_designer,Activity event designer,model_edu_landing_activity_event,website.group_website_designer,1,1,1,1
+access_landing_event_video,Event video designer,model_edu_landing_event_video,website.group_website_designer,1,1,1,1
 access_landing_activity_upload_designer,Activity upload designer,model_edu_landing_activity_upload,website.group_website_designer,1,1,1,1
 access_landing_student_designer,Student showcase designer,model_edu_landing_student,website.group_website_designer,1,1,1,1
 access_landing_student_public,Published student public,model_edu_landing_student,base.group_public,1,0,0,0

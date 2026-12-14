@@ -84,6 +84,9 @@
                 </section>
 
                 <!-- ============ UY TÍN + LỘ TRÌNH CEFR ============ -->
+                <t t-set="recent_events" t-value="website._landing_events(limit=3)"/>
+                <t t-set="spotlight" t-value="website._landing_events(featured=True, limit=1)"/>
+                <t t-if="spotlight" t-call="edu_landing.event_feature"><t t-set="event" t-value="spotlight"/></t>
                 <section class="edu-cred" id="uy-tin">
                     <div class="container">
                         <header class="edu-head">
@@ -249,7 +252,7 @@
                         </div>
                         <div class="edu-smem-tabs" role="tablist" aria-label="Chọn đội ngũ giáo viên">
                             <button type="button" id="edu-teachers-center-tab" class="edu-smem-tab is-active" role="tab" aria-selected="true" aria-controls="edu-teachers-center" data-team="center"><i class="fa fa-building-o" aria-hidden="true"/> Giáo viên tại trung tâm</button>
-                            <button type="button" id="edu-teachers-international-tab" class="edu-smem-tab" role="tab" aria-selected="false" aria-controls="edu-teachers-international" tabindex="-1" data-team="international"><i class="fa fa-globe" aria-hidden="true"/> Giáo viên nước ngoài</button>
+                            <button type="button" id="edu-teachers-international-tab" class="edu-smem-tab" role="tab" aria-selected="false" aria-controls="edu-teachers-international" tabindex="-1" data-team="international"><i class="fa fa-globe" aria-hidden="true"/> Trải nghiệm Speaking quốc tế</button>
                         </div>
                         <div class="edu-smem-panel" id="edu-teachers-center" role="tabpanel" aria-labelledby="edu-teachers-center-tab" data-team="center" tabindex="0">
                             <p class="edu-smem-team-intro">Đội ngũ giảng dạy và đào tạo tại Kim Academy.</p>
@@ -261,13 +264,13 @@
                             <p t-if="not center_teachers" class="text-center text-muted">Thông tin giáo viên tại trung tâm đang được cập nhật.</p>
                         </div>
                         <div class="edu-smem-panel" id="edu-teachers-international" role="tabpanel" aria-labelledby="edu-teachers-international-tab" data-team="international" tabindex="0" hidden="hidden">
-                            <p class="edu-smem-team-intro">Khám phá đội ngũ giáo viên nước ngoài đồng hành cùng Kim Academy.</p>
+                            <p class="edu-smem-team-intro">Qua những cuộc trò chuyện với người nước ngoài, học viên rèn phản xạ và tự tin hơn khi nói tiếng Anh.</p>
                             <div class="row g-3 g-lg-4 justify-content-center">
                                 <div t-foreach="international_teachers" t-as="teacher" class="col-12 col-md-6">
                                     <t t-call="edu_landing.teacher_showcase_card"/>
                                 </div>
                             </div>
-                            <p t-if="not international_teachers" class="text-center text-muted">Thông tin giáo viên nước ngoài đang được cập nhật.</p>
+                            <p t-if="not international_teachers" class="text-center text-muted">Kim Academy đang cập nhật thông tin về đội ngũ hướng dẫn Speaking.</p>
                         </div>
                     </div>
                 </section>
@@ -353,6 +356,10 @@
                     </div>
                 </section>
 
+                <t t-if="len(recent_events) > 1 or (recent_events and not spotlight)" t-call="edu_landing.event_cards">
+                    <t t-set="events" t-value="recent_events"/>
+                    <t t-set="on_home" t-value="True"/>
+                </t>
                 <section class="edu-activities" id="hoat-dong">
                     <div class="container">
                         <t t-set="activities" t-value="website._get_landing_activities()"/>

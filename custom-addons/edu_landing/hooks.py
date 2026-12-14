@@ -13,6 +13,7 @@ LANDING_MENUS = [
     ('Học viên & Hoạt động', '/#hoc-vien', [
         ('Thành tích học viên', '/#hoc-vien'),
         ('Cảm nhận phụ huynh', '/#cam-nhan'),
+        ('Sự kiện & Trải nghiệm', '/su-kien'),
         ('Hoạt động lớp học', '/#hoat-dong'),
     ]),
     ('Liên hệ', '/lien-he', []),

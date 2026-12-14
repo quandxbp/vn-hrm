@@ -1,9 +1,31 @@
 // Trang chủ dùng cùng nhịp biên tập, bảng màu và thẻ nội dung với trang giới thiệu.
 .edu-home {
+    // Match the lower edge of the featured event, even when sections are hidden.
+    --home-mist: #f1f6fc;
+    --home-space: clamp(32px, 4.2vw, 64px);
+    > section:is(.edu-cred, .edu-snum, .edu-course, .edu-smem, .edu-brd, .edu-stu, .edu-fm, .edu-activities) {
+        padding-block: var(--home-space);
+        background: var(--home-mist);
+    }
+    > section.edu-course, > section.edu-stu {
+        background: linear-gradient(var(--home-mist), #fff 28%, #fff 72%, var(--home-mist));
+    }
+    > section.edu-snum, > section.edu-brd {
+        background: linear-gradient(var(--home-mist), #dfedfc 50%, var(--home-mist));
+        color: var(--ka-deep);
+        .edu-head { color: var(--edu-ink); }
+        .edu-head-sub { color: var(--edu-pri); }
+        .edu-head-lead { color: var(--edu-muted); }
+    }
+    > section.edu-activities {
+        background: linear-gradient(var(--home-mist), #fff 65%);
+        padding-bottom: calc(var(--home-space) * 1.5);
+    }
+    > .edu-register {
+        border-radius: 50% 50% 0 0 / var(--home-space) var(--home-space) 0 0;
+    }
 
     .edu-cred {
-        padding: 96px 0;
-        background: #f1f6fc;
         > .container { display: grid; grid-template-columns: 5fr 7fr; align-items: center; gap: 48px 64px; }
         .edu-head { grid-column: 1; grid-row: 1; margin: 0; text-align: left; }
         > .container > .row { grid-column: 2; grid-row: 1; }
@@ -25,10 +47,12 @@
 
     // Gi? typography hi?n t?i, d?ng l?i b? c?c th?ng k? g?c trong landing.scss.
     .edu-snum {
-        .edu-snum-hl strong { font-size: clamp(60px, 6vw, 88px); }
+        .edu-snum-hl strong { color: var(--edu-pri); font-size: clamp(60px, 6vw, 88px); }
+        .edu-snum-item { border-color: #c2d6eb; }
+        .edu-snum-item .fa { color: var(--edu-sec); }
         .edu-snum-hl span { font-size: 14px; font-weight: 400; line-height: 1.9; }
         .edu-snum-item strong { font-size: 46px; }
-        .edu-snum-item span { font-size: 13px; line-height: 1.8; }
+        .edu-snum-item span { color: var(--edu-ink); font-size: 13px; line-height: 1.8; }
     }
 
     // Phần tử clearfix của Odoo không được chiếm ô trong lưới.
@@ -36,7 +60,6 @@
         &::before, &::after { display: none; }
     }
 
-    .edu-course { background: #fff; }
     .edu-course-item {
         display: flex;
         flex-direction: column;
@@ -106,17 +129,19 @@
     .edu-smem-panel[hidden] { display: none !important; }
     .edu-smem-panel:focus-visible { outline: 2px solid var(--edu-pri-text); outline-offset: 8px; border-radius: 12px; }
 
-    .edu-brd { background: var(--ka-deep); }
-    .edu-brd-row { span { min-height: 76px; padding: 0 28px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 12px; color: #fff; background: transparent; font-family: var(--edu-body); font-size: 16px; font-weight: 600; text-transform: none; letter-spacing: 0; } }
+    .edu-brd-row span {
+        min-height: 64px; padding: 0 24px; border: 1px solid #d7e5f4; border-radius: 14px;
+        color: var(--ka-deep); background: #fff; font-family: var(--edu-body);
+        font-size: 16px; font-weight: 600; text-transform: none; letter-spacing: 0;
+    }
 
     .edu-stu-tab { padding: 10px 20px; border-color: #dce7f5; border-radius: 10px; font-size: 13px; }
     .edu-stu-item { height: 100%; padding-bottom: 24px; border: 1px solid #e4ebf4; border-radius: 12px 40px 12px 12px; overflow: hidden; h3 { margin: 22px 24px 8px; font-size: 16px; font-weight: 600; } p { padding: 0 24px; font-size: 13px; line-height: 1.8; } }
     .edu-stu-img { border-radius: 0; }
     .edu-stu-score { top: 16px; left: 16px; padding: 10px 12px; background: var(--ka-deep); border-radius: 10px; box-shadow: none; b { font-size: 32px; } }
 
-    .edu-fm { background: #f1f6fc; }
     .edu-fm-item { padding: 40px 30px 30px; border: 1px solid #e4ebf4; border-radius: 16px; box-shadow: none; &::before { color: var(--edu-pri-text); opacity: 0.12; } blockquote { position: relative; font-size: 15px; line-height: 1.95; min-height: 90px; } figcaption { font-size: 13px; line-height: 1.8; span { font-size: 12px; } } }
-    .edu-activities { background: #fff; .edu-head { max-width: 700px; } }
+    .edu-activities .edu-head { max-width: 700px; }
 
     @media (max-width: 991.98px) {
         .edu-cred > .container { grid-template-columns: 1fr; gap: 36px; }
@@ -129,7 +154,7 @@
         .edu-smem-tab { flex: 1; flex-direction: column; gap: 6px; padding: 12px 8px; font-size: 12px; }
         .edu-smem-team-intro { font-size: 13px; margin-bottom: 24px; }
         .edu-finder-label { white-space: normal; }
-        .edu-cred { padding: 56px 0; .edu-cred-item { padding: 22px; } }
+        .edu-cred .edu-cred-item { padding: 22px; }
         .edu-path-list { grid-template-columns: repeat(2, 1fr); gap: 12px; }
         .edu-snum .edu-snum-item strong { font-size: 38px; }
         .edu-course-item img { height: 240px; }
@@ -138,6 +163,8 @@
         .edu-stu-tab { padding: 10px 14px; font-size: 12px; }
     }
     @media (prefers-reduced-motion: reduce) {
+        .edu-brd-track { mask-image: none; }
+        .edu-brd-row span:nth-child(n+7) { display: none; }
         .edu-course-item, .edu-course-item img, .edu-btn { transition: none; &:hover { transform: none; } }
     }
 }

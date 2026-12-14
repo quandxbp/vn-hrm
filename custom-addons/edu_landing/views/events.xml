@@ -1,0 +1,211 @@
+<odoo>
+    <record id="event_public_form" model="ir.ui.view">
+        <field name="name">edu.landing.event.public.form</field>
+        <field name="model">edu.landing.activity.event</field>
+        <field name="inherit_id" ref="activity_event_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_view_event" type="object" string="Xem trên website" invisible="not published or not active"/>
+            </xpath>
+            <field name="description" position="after">
+                <notebook>
+                    <page string="Trang sự kiện">
+                        <group>
+                            <group>
+                                <field name="slug" placeholder="le-trao-chung-chi-cambridge-2026" required="published or context.get('event_page')"/>
+                                <field name="english_name"/>
+                                <field name="venue"/>
+                                <field name="album_url" widget="url"/>
+                            </group>
+                            <group>
+                                <field name="website_id" groups="website.group_multi_website"/>
+                                <field name="published"/>
+                                <field name="featured"/>
+                                <field name="downloadable"/>
+                            </group>
+                        </group>
+                        <field name="summary" placeholder="Lời giới thiệu trên trang chủ"/>
+                        <field name="story" widget="html" placeholder="Bài viết cho trang chi tiết"/>
+                    </page>
+                    <page string="Video">
+                        <p>Video đầu tiên được trình bày lớn nhất. Nhập ID từ YouTube hoặc Google Drive đã cho phép xem công khai.</p>
+                        <field name="video_ids">
+                            <tree editable="bottom">
+                                <field name="sequence" widget="handle"/>
+                                <field name="name"/><field name="provider"/><field name="video_key"/>
+                                <field name="poster_id" domain="[('event_id','=',parent.id),('in_gallery','=',True)]" options="{'no_create': True}"/>
+                            </tree>
+                        </field>
+                    </page>
+                </notebook>
+            </field>
+            <xpath expr="//field[@name='image_ids']/tree/field[@name='is_published']" position="before">
+                <field name="in_gallery"/>
+                <field name="alt_text" optional="hide"/>
+            </xpath>
+            <xpath expr="//sheet/p" position="replace">
+                <p class="text-muted">Ảnh đầu tiên trong album công khai làm ảnh bìa. Kéo để đổi thứ tự. Highlight dành riêng cho slideshow Hoạt động lớp học.</p>
+            </xpath>
+        </field>
+    </record>
+    <record id="event_public_list" model="ir.ui.view">
+        <field name="name">edu.landing.event.public.list</field>
+        <field name="model">edu.landing.activity.event</field>
+        <field name="inherit_id" ref="activity_event_tree"/>
+        <field name="arch" type="xml">
+            <field name="highlight_count" position="after"><field name="published"/><field name="featured"/></field>
+        </field>
+    </record>
+    <record id="event_public_action" model="ir.actions.act_window">
+        <field name="name">Sự kiện &amp; Trải nghiệm</field>
+        <field name="res_model">edu.landing.activity.event</field>
+        <field name="view_mode">tree,form</field>
+        <field name="domain">[('slug','!=',False)]</field>
+        <field name="context">{'event_page': True}</field>
+    </record>
+    <menuitem id="menu_events" name="Sự kiện &amp; Trải nghiệm" parent="menu_kim_website" action="event_public_action" sequence="25" groups="website.group_website_designer"/>
+
+    <template id="event_feature" name="Sự kiện nổi bật">
+        <section class="ke-feature container">
+            <t t-set="cover" t-value="event._cover(website)"/>
+            <a class="ke-banner" t-att-href="'/su-kien/' + event.slug">
+                <img t-if="cover" t-att-src="'/su-kien/%s/anh/%s/full' % (event.slug,cover.id)" alt="" loading="lazy"/>
+                <div class="ke-copy">
+                    <div class="ke-label"><i class="fa fa-star"/> Sự kiện nổi bật</div>
+                    <h2 t-out="event.name"/>
+                    <div class="ke-date" t-out="event.date.strftime('%d.%m.%Y')"/>
+                    <p t-out="event.summary"/>
+                    <span class="ke-pill">Khám phá sự kiện <i class="fa fa-arrow-right"/></span>
+                </div>
+            </a>
+        </section>
+    </template>
+    <template id="event_cards" name="Danh sách sự kiện">
+        <section class="container ke-cards">
+            <div class="ke-heading" t-if="on_home">
+                <h2>Sự kiện &amp; Trải nghiệm</h2>
+                <a href="/su-kien">Xem tất cả sự kiện →</a>
+            </div>
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-4" t-foreach="events" t-as="item">
+                    <t t-set="cover" t-value="item._cover(website)"/>
+                    <a t-att-href="'/su-kien/' + item.slug">
+                        <img t-if="cover" t-att-src="'/su-kien/%s/anh/%s/small' % (item.slug,cover.id)" alt="" loading="lazy"/>
+                        <div class="ke-label" t-out="item.date.strftime('%d.%m.%Y')"/>
+                        <h3 t-out="item.name"/>
+                        <p t-out="item.summary"/>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </template>
+    <template id="event_index" name="Sự kiện &amp; Trải nghiệm">
+        <t t-call="website.layout">
+            <t t-set="title">Sự kiện &amp; Trải nghiệm | Kim Academy</t>
+            <div id="wrap" class="edu-landing ke-page">
+                <header class="container"><a href="/">← Trang chủ</a><h1>Sự kiện &amp; Trải nghiệm</h1></header>
+                <t t-if="events" t-call="edu_landing.event_cards"><t t-set="on_home" t-value="False"/></t>
+                <p t-else="" class="container">Kim Academy đang cập nhật sự kiện mới.</p>
+            </div>
+        </t>
+    </template>
+    <template id="event_share_meta" inherit_id="website.layout" name="Ảnh chia sẻ sự kiện">
+        <xpath expr="//head/meta[last()]" position="after">
+            <t t-if="kim_event_share">
+                <meta property="og:type" content="article"/>
+                <meta property="og:title" t-att-content="event.name + ' | Kim Academy'"/>
+                <meta property="og:url" t-att-content="share_url"/>
+                <meta property="og:description" t-att-content="event.summary or event.name"/>
+                <meta t-if="photos" property="og:image" t-att-content="share_url + '/anh/%s/full' % photos[0].id"/>
+            </t>
+        </xpath>
+    </template>
+    <template id="event_detail" name="Chi tiết sự kiện">
+        <t t-call="website.layout">
+            <t t-set="title" t-value="event.name + ' | Kim Academy'"/>
+            <t t-set="website_meta_description" t-value="event.summary or event.name"/>
+            <t t-set="kim_event_share" t-value="True"/>
+            <t t-set="path" t-value="'/su-kien/' + event.slug"/>
+            <t t-set="photo_base" t-value="path + '/anh/'"/>
+            <t t-set="share_url" t-value="request.env['ir.config_parameter'].sudo().get_param('web.base.url').rstrip('/') + path"/>
+            <div id="wrap" class="edu-landing ke-page ke-detail">
+                <t t-set="stage" t-value="event.video_ids[:1].poster_id"/>
+                <t t-set="backdrop" t-value="stage if stage and stage in photos else photos[:1]"/>
+                <img t-if="backdrop" class="ke-backdrop" t-att-src="photo_base + str(backdrop.id) + '/full'" alt="" fetchpriority="low"/>
+                <div class="container">
+                    <a class="ke-back" href="/su-kien">← Sự kiện &amp; Trải nghiệm</a>
+                    <header class="ke-banner">
+                        <img t-if="photos" t-att-src="photo_base + str(photos[0].id) + '/full'" t-att-alt="photos[0].alt_text or event.name" fetchpriority="high"/>
+                        <div class="ke-copy">
+                            <div class="ke-label" t-out="event.english_name or 'Kim Academy'"/>
+                            <h1 t-out="event.name"/>
+                            <p><i class="fa fa-calendar me-2"/><t t-out="event.date.strftime('%d.%m.%Y')"/></p>
+                            <p t-if="event.venue"><i class="fa fa-map-marker me-2"/><t t-out="event.venue"/></p>
+                            <div class="ke-actions">
+                                <a t-if="event.video_ids" class="ke-pill" href="#video"><i class="fa fa-play"/> Xem video</a>
+                                <a t-if="photos" class="ke-pill ke-outline" href="#album"><i class="fa fa-picture-o"/> Xem ảnh</a>
+                            </div>
+                        </div>
+                    </header>
+                    <article class="ke-story">
+                        <t t-if="event.story" t-out="event.story"/>
+                        <p t-else="" t-out="event.summary"/>
+                    </article>
+                    <section t-if="event.video_ids" id="video">
+                        <div class="ke-label">Video sự kiện</div>
+                        <h2>Nhìn lại sự kiện</h2>
+                        <div class="ke-movies">
+                            <div t-foreach="event.video_ids" t-as="film">
+                                <t t-set="poster" t-value="film.poster_id if film.poster_id and film.poster_id in photos else photos[:1]"/>
+                                <button class="ke-movie" type="button" t-att-data-player="film._player()" t-att-aria-label="'Xem video ' + film.name">
+                                    <img t-if="poster" t-att-src="photo_base + str(poster.id) + ('/full' if film_first else '/small')" loading="lazy" alt=""/>
+                                    <span class="fa fa-play"/>
+                                </button>
+                                <h3 t-out="film.name"/>
+                            </div>
+                        </div>
+                    </section>
+                    <section id="album" t-if="photos">
+                        <div class="ke-label">Album · <t t-out="len(photos)"/> ảnh</div>
+                        <div class="ke-heading">
+                            <h2>Những khoảnh khắc đáng nhớ</h2>
+                            <a t-if="event.album_url" t-att-href="event.album_url" target="_blank" rel="noopener noreferrer">Xem toàn bộ album ↗</a>
+                        </div>
+                        <div class="ke-grid" id="event-photos" t-att-data-base="photo_base" t-att-data-more="more_photos">
+                            <a t-foreach="photos[:batch_size]" t-as="pic" t-att-href="photo_base + str(pic.id) + '/full'" t-att-id="'anh-%s' % pic.id" t-att-data-caption="pic.caption or ''">
+                                <img t-att-data-ke-src="photo_base + str(pic.id) + '/small'" t-att-alt="pic.alt_text or pic.name" decoding="async"/>
+                                <noscript><img t-att-src="photo_base + str(pic.id) + '/small'" t-att-alt="pic.alt_text or pic.name" loading="lazy"/></noscript>
+                            </a>
+                        </div>
+                        <div t-if="len(photos) &gt; batch_size" class="text-center mt-4">
+                            <p class="ke-progress small" aria-live="polite"/>
+                            <button type="button" class="btn edu-btn edu-btn-pri" data-ke="more" aria-controls="event-photos">
+                                Xem thêm ảnh <i class="fa fa-angle-down" aria-hidden="true"/>
+                            </button>
+                        </div>
+                        <dialog class="ke-lightbox" aria-label="Xem ảnh sự kiện">
+                            <div class="ke-bar">
+                                <span class="ke-count" aria-live="polite"/>
+                                <button type="button" data-ke="zoom" aria-label="Phóng to hoặc thu nhỏ"><i class="fa fa-search-plus"/></button>
+                                <a t-if="event.downloadable" class="ke-download" download=""><i class="fa fa-download"/> Tải ảnh</a>
+                                <button type="button" data-ke="close" aria-label="Đóng">×</button>
+                            </div>
+                            <div class="ke-stage"><img alt=""/></div>
+                            <button type="button" data-ke="prev" aria-label="Ảnh trước">‹</button>
+                            <button type="button" data-ke="next" aria-label="Ảnh tiếp">›</button>
+                            <div class="ke-caption"/>
+                        </dialog>
+                    </section>
+                    <div class="ke-share">
+                        <strong>Chia sẻ sự kiện</strong>
+                        <a t-att-href="'https://www.facebook.com/sharer/sharer.php?u=' + share_url" target="_blank" rel="noopener noreferrer">Facebook ↗</a>
+                        <button type="button" data-ke="copy">Sao chép liên kết</button>
+                        <button type="button" data-ke="share" hidden="hidden">Chia sẻ</button>
+                    </div>
+                    <h2 t-if="events">Các sự kiện khác</h2>
+                </div>
+                <t t-if="events" t-call="edu_landing.event_cards"><t t-set="on_home" t-value="False"/></t>
+            </div>
+        </t>
+    </template>
+</odoo>
