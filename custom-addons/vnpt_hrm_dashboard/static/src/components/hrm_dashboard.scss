@@ -96,43 +96,114 @@
 // ---- Lời chào -----------------------------------------------------------
 
 .vd-hero {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    color: #fff;
-    border: 0;
-    background: linear-gradient(120deg, var(--vd-primary), #{darken($o-brand-primary, 14%)});
+    gap: 28px;
+    overflow: hidden;
+    min-height: 168px;
+    padding: 28px 32px;
+    color: var(--vd-text);
+    border: 1px solid rgba($o-brand-primary, .15);
+    border-left: 4px solid $o-brand-primary;
+    border-radius: 16px;
+    background: linear-gradient(110deg, $o-view-background-color 38%, #{mix($o-brand-primary, $o-view-background-color, 8%)});
+    box-shadow: 0 3px 16px rgba($o-brand-primary, .04);
+
+    &::after {
+        content: '';
+        position: absolute;
+        width: 240px;
+        height: 240px;
+        border: 1px solid rgba($o-brand-primary, .08);
+        border-radius: 50%;
+        right: -55px;
+        top: -115px;
+        pointer-events: none;
+    }
+
+    .vd-hero-text { position: relative; z-index: 1; min-width: 0; }
 
     .vd-hero-date {
-        font-size: 13px;
-        opacity: 0.85;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 9px;
+        border-radius: 6px;
+        background: rgba($o-brand-primary, .06);
+        color: var(--vd-primary);
+        font-size: 11px;
+        font-weight: 500;
         text-transform: capitalize;
     }
 
     .vd-hero-title {
-        color: inherit; // h1 của theme có màu riêng, trên nền xanh sẽ mất tương phản
-        margin: 4px 0;
-        font-size: 26px;
+        color: var(--vd-text);
+        margin: 12px 0 10px;
+        font-size: 29px;
+        line-height: 1.3;
         font-weight: 700;
+        letter-spacing: -.4px;
     }
 
+    .vd-hero-name { color: var(--vd-primary); }
+
     .vd-hero-sub {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
         margin: 0;
-        font-size: 14px;
-        opacity: 0.9;
+        color: var(--vd-muted);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .vd-hero-week {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 100%;
+        padding: 3px 9px;
+        border: 1px solid rgba($o-brand-primary, .12);
+        border-radius: 6px;
+        color: var(--vd-primary);
+        font-size: 11px;
+        > span { min-width: 0; }
     }
 
     .vd-hero-mark {
+        position: relative;
+        z-index: 1;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
-        width: 68px;
-        height: 68px;
+        gap: 10px;
+        width: 96px;
+        height: 96px;
         flex-shrink: 0;
-        margin-left: 12px;
+        color: var(--vd-primary);
         font-size: 32px;
-        border-radius: 20px;
-        background: rgba($o-view-background-color, .12);
+        border: 1px solid rgba($o-brand-primary, .12);
+        border-radius: 24px;
+        background: rgba($o-view-background-color, .75);
+        box-shadow: 0 6px 20px rgba($o-brand-primary, .05);
+        > span { font-size: 9px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; }
+    }
+
+    @include media-breakpoint-down(md) {
+        min-height: 154px;
+        padding: 22px 18px;
+        gap: 16px;
+        .vd-hero-title { font-size: 23px; margin: 10px 0 8px; }
+        .vd-hero-date { font-size: 10px; padding: 4px 7px; }
+        .vd-hero-sub { gap: 6px; font-size: 11px; }
+        .vd-hero-week { font-size: 10px; padding: 3px 6px; }
+        .vd-hero-mark { width: 66px; height: 72px; border-radius: 18px; font-size: 24px; gap: 7px;
+            > span { font-size: 7px; letter-spacing: 0; }
+        }
     }
 }
 
@@ -190,6 +261,10 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
     gap: 10px;
+
+    @include media-breakpoint-down(md) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .vd-quick-item {
@@ -335,6 +410,44 @@
 }
 
 // ---- Biểu đồ ------------------------------------------------------------
+.vd-priority {
+    .vd-card-head { align-items: center; gap: 12px; margin-bottom: 20px; }
+    .vd-priority-heading { display: flex; gap: 11px; align-items: center; min-width: 0; h2 { margin: 0; } p { margin: 5px 0 0; font-size: 11px; } }
+    .vd-priority-heading-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: rgba($o-brand-primary, .07); color: var(--vd-primary); font-size: 19px; }
+    .vd-priority-table {
+        th { font-size: 11px; padding: 11px 10px; }
+        td { padding: 16px 10px; vertical-align: middle; }
+        tbody tr:last-child td { border-bottom: 0; }
+        tbody tr:hover { background: rgba($o-brand-primary, .025); }
+    }
+    .vd-priority-student { width: 32%; .vd-student-link { display: block; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+        .vd-pill { display: inline-flex; align-items: center; gap: 5px; margin-top: 7px; padding: 3px 7px; font-size: 10px; .fa { font-size: 5px; } }
+    }
+    .vd-priority-reason { width: 48%; small { display: block; color: var(--vd-muted); font-size: 11px; line-height: 1.6; margin-top: 7px; } }
+    .vd-priority-tags { display: flex; flex-wrap: wrap; gap: 5px;
+        > span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 5px; background: $o-gray-100; color: $o-gray-700; font-size: 10px; white-space: nowrap; }
+        .fa { color: $o-gray-500; font-size: 10px; }
+    }
+    .vd-priority-balance strong { font-size: 12px; font-weight: 600; }
+    .vd-balance-out strong { color: mix($o-danger, $o-gray-900, 75%); }
+    .vd-balance-caption { display: none; }
+    .vd-priority-detail { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; padding: 7px 9px; border: 1px solid rgba($o-brand-primary, .15); border-radius: 7px; background: transparent; color: var(--vd-primary); font-size: 11px; font-weight: 500; white-space: nowrap;
+        &:hover { background: rgba($o-brand-primary, .06); border-color: rgba($o-brand-primary, .4); }
+    }
+    @include media-breakpoint-down(md) { .vd-card-head { align-items: flex-start; } .vd-priority-heading-icon { display: none; } }
+    @include media-breakpoint-down(sm) {
+        .vd-card-head { flex-wrap: wrap; }
+        .vd-table-wrap { overflow: visible; }
+        .vd-priority-table, .vd-priority-table tbody { display: block; width: 100%; }
+        .vd-priority-table thead { display: none; }
+        .vd-priority-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 11px 12px; padding: 16px 0; border-bottom: 1px solid var(--vd-border); &:last-child { border-bottom: 0; } }
+        .vd-priority-table td { width: auto; padding: 0; border: 0; }
+        .vd-priority-student { grid-column: 1; grid-row: 1; }
+        .vd-priority-reason { grid-column: 1 / -1; grid-row: 2; }
+        .vd-priority-balance { grid-column: 2; grid-row: 1; align-self: start; }
+        .vd-balance-caption { display: block; color: var(--vd-muted); font-size: 10px; margin-bottom: 5px; }
+    }
+}
 
 .vd-chart {
     position: relative;

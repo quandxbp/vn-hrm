@@ -24,7 +24,8 @@ export class OwlGvnnDashboard extends Component {
     setup() {
         this.orm = useService("orm");
         this.actionService = useService("action");
-        this.state = useState({ data: null });
+        this.notification = useService("notification");
+        this.state = useState({ data: null, quickOpening: false });
         onWillStart(async () => {
             const [data] = await Promise.all([
                 this.orm.call("edu.dashboard", "get_data", []),
@@ -146,16 +147,14 @@ export class OwlGvnnDashboard extends Component {
 
     get quickLinks() {
         const links = [
-            { key: "session", label: "Buổi học", icon: "fa-calendar-check-o", xmlid: "edu_gvnn.action_edu_session" },
+            { key: "session", label: "Lịch tuần này", icon: "fa-calendar-check-o", xmlid: "edu_gvnn.action_edu_session", weekly: true },
+            { key: "video", label: "Video buổi học", icon: "fa-video-camera", xmlid: "edu_gvnn.action_edu_session_video", weekly: true },
             { key: "student", label: "Học viên", icon: "fa-users", xmlid: "edu_gvnn.action_edu_student" },
-            { key: "payment", label: "Thu học phí", icon: "fa-money", xmlid: "edu_gvnn.action_edu_tuition_payment" },
-            { key: "alert", label: "Cảnh báo học viên", icon: "fa-bell", xmlid: "edu_gvnn.action_edu_week_alert" },
-            { key: "export", label: "Xuất điểm danh", icon: "fa-file-excel-o", xmlid: "edu_gvnn.action_edu_export_week_wizard" },
+            { key: "tuition", label: "Theo dõi học phí", icon: "fa-area-chart", xmlid: "edu_gvnn.action_edu_tuition_dashboard" },
         ];
         if (this.state.data.is_manager) {
             links.push(
-                { key: "payroll", label: "Kỳ lương", icon: "fa-calculator", xmlid: "edu_gvnn.action_edu_payroll_period" },
-                { key: "finance", label: "Tài chính", icon: "fa-bar-chart", xmlid: "edu_gvnn.action_edu_report_finance" }
+                { key: "payroll", label: "Kỳ lương", icon: "fa-calculator", xmlid: "edu_gvnn.action_edu_payroll_dashboard" }
             );
         }
         return links;
@@ -215,6 +214,32 @@ export class OwlGvnnDashboard extends Component {
 
     openAction(xmlid) {
         return this.actionService.doAction(xmlid);
+    }
+
+    async openQuickLink(link) {
+        if (this.state.quickOpening) return;
+        this.state.quickOpening = link.key;
+        try {
+            if (!link.weekly) return await this.openAction(link.xmlid);
+            // Resolve today's week on each click, even if this dashboard stayed
+            // open across a week boundary. Do not create or fall back to an old week.
+            const today = DateTime.now().toISODate();
+            const weeks = await this.orm.searchRead("edu.week", [
+                ["date_from", "<=", today], ["date_to", ">=", today],
+            ], ["name"], { limit: 1, order: "number desc" });
+            if (!weeks.length) {
+                this.notification.add("Chưa có tuần học cho hôm nay. Hãy tạo tuần trong menu Lịch học.", { type: "warning" });
+                return;
+            }
+            return await this.actionService.doAction(link.xmlid, { additionalContext: {
+                search_default_week_id: weeks[0].id,
+                default_week_id: weeks[0].id,
+                search_default_group_week: 0,
+                search_default_group_date: 1,
+            } });
+        } finally {
+            this.state.quickOpening = false;
+        }
     }
 
     openFinance(kind) {

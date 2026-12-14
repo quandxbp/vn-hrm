@@ -8,16 +8,16 @@
                 <!-- Lời chào -->
                 <section class="vd-card vd-hero">
                     <div class="vd-hero-text">
-                        <div class="vd-hero-date" t-esc="todayLabel"/>
+                        <div class="vd-hero-date"><i class="fa fa-calendar-o" aria-hidden="true"/><span t-esc="todayLabel"/></div>
                         <h1 class="vd-hero-title">
-                            <t t-esc="greeting"/><t t-if="firstName">, <span t-esc="firstName"/></t>
+                            <t t-esc="greeting"/><t t-if="firstName">, <span class="vd-hero-name" t-esc="firstName"/></t>
                         </h1>
                         <p class="vd-hero-sub">
-                            Tổng quan GVNN
-                            <t t-if="state.data.week"> · <span t-esc="state.data.week.name"/></t>
+                            <span>Tổng quan GVNN</span>
+                            <span class="vd-hero-week" t-if="state.data.week"><i class="fa fa-calendar-check-o" aria-hidden="true"/><span t-esc="state.data.week.name"/></span>
                         </p>
                     </div>
-                    <div class="vd-hero-mark" aria-hidden="true"><i class="fa fa-graduation-cap"/></div>
+                    <div class="vd-hero-mark" aria-hidden="true"><i class="fa fa-graduation-cap"/><span>Kim Academy</span></div>
                 </section>
 
                 <!-- Chỉ số tổng quan -->
@@ -40,8 +40,8 @@
                     <header class="vd-card-head"><h2>Truy cập nhanh</h2></header>
                     <div class="vd-quick-list">
                         <t t-foreach="quickLinks" t-as="link" t-key="link.key">
-                            <button type="button" class="vd-quick-item" t-on-click="() => this.openAction(link.xmlid)">
-                                <span class="vd-quick-icon"><i t-attf-class="fa {{ link.icon }}" role="img"/></span>
+                            <button type="button" class="vd-quick-item" t-on-click="() => this.openQuickLink(link)" t-att-disabled="!!state.quickOpening">
+                                <span class="vd-quick-icon"><i t-att-class="state.quickOpening === link.key ? 'fa fa-spinner fa-spin' : 'fa ' + link.icon" aria-hidden="true"/></span>
                                 <span t-esc="link.label"/>
                             </button>
                         </t>
@@ -81,36 +81,31 @@
                 <!-- Học viên cần xử lý -->
                 <section class="vd-card vd-priority" t-if="state.data.week">
                     <header class="vd-card-head">
-                        <h2>Học viên cần xử lý</h2>
-                        <span class="vd-card-hint">Tối đa 8 học viên ưu tiên cao</span>
+                        <div class="vd-priority-heading"><span class="vd-priority-heading-icon"><i class="fa fa-user-circle-o" aria-hidden="true"/></span><div><h2>Học viên cần xử lý</h2><p class="vd-card-hint">Học viên ưu tiên · tối đa 8 dòng xem trước</p></div></div>
+                        <button type="button" class="vd-priority-detail" t-on-click="() => this.openAlerts('Học viên cần xử lý', [['priority', '!=', 'ok']])"><i class="fa fa-list-ul" aria-hidden="true"/><span>Xem danh sách</span></button>
                     </header>
                     <t t-if="state.data.priority_list.length">
                         <div class="vd-table-wrap">
-                        <table class="vd-table">
+                        <table class="vd-table vd-priority-table">
                             <thead>
                                 <tr>
                                     <th>Học viên</th>
-                                    <th>Mức độ</th>
-                                    <th>Lý do</th>
+                                    <th>Nội dung cần theo dõi</th>
                                     <th class="vd-num">Số dư</th>
-                                    <th>Hành động đề xuất</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <t t-foreach="state.data.priority_list" t-as="row" t-key="row.id">
                                     <tr>
-                                        <td><button type="button" class="vd-student-link" t-on-click="() => this.openStudent(row.student_id)" t-esc="row.student"/></td>
-                                        <td>
-                                            <span t-attf-class="vd-pill vd-tone-{{ priorityTone(row.priority) }}"
-                                                  t-esc="priorityLabel(row.priority)"/>
+                                        <td class="vd-priority-student">
+                                            <button type="button" class="vd-student-link" t-on-click="() => this.openStudent(row.student_id)" t-esc="row.student"/>
+                                            <span t-attf-class="vd-pill vd-tone-{{ priorityTone(row.priority) }}"><i class="fa fa-circle" aria-hidden="true"/><t t-esc="priorityLabel(row.priority)"/></span>
                                         </td>
-                                        <td>
-                                            <t t-if="row.absent_streak">Nghỉ <t t-esc="row.absent_streak"/> tuần</t>
-                                            <t t-if="row.absent_streak and row.fee_warning"> · </t>
-                                            <t t-if="row.fee_warning" t-esc="feeLabel(row.fee_warning)"/>
+                                        <td class="vd-priority-reason">
+                                            <div class="vd-priority-tags"><span t-if="row.absent_streak"><i class="fa fa-calendar-times-o" aria-hidden="true"/>Nghỉ <t t-esc="row.absent_streak"/> tuần</span><span t-if="row.fee_warning"><i class="fa fa-credit-card" aria-hidden="true"/><t t-esc="feeLabel(row.fee_warning)"/></span></div>
+                                            <small t-if="row.action" t-esc="row.action"/>
                                         </td>
-                                        <td class="vd-num" t-esc="money(row.balance)"/>
-                                        <td t-esc="row.action"/>
+                                        <td class="vd-num vd-priority-balance" t-att-class="{'vd-balance-out': row.balance &lt;= 0}"><span class="vd-balance-caption">Số dư</span><strong t-esc="money(row.balance)"/></td>
                                     </tr>
                                 </t>
                             </tbody>
