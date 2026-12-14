@@ -7,3 +7,4 @@ from . import retry_all
 from . import gemini_models
 from . import immediate
 from . import youtube_source
+from . import teacher_english

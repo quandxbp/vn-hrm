@@ -228,6 +228,26 @@ Tắt: tắt cron. Dữ liệu đã so sánh vẫn giữ.
 - Worker xóa video/khung hình ngay khi xong; transcript xóa khi Odoo `ack` hoặc sau 72 giờ.
 - Odoo lưu JSON kết quả (dạng báo cáo v2, học sinh theo `student_<id>`) và số đo thời gian/RAM.
 
+## Session Review trên lịch riêng giáo viên · 14/12/2026
+
+- Cả hai nguồn Kim Worker và Gemini lưu báo cáo tiếng Việt như trước. Addon
+  `edu_session_review` lưu bản dịch của `summary` và `score_details` trong
+  `edu.session.review.english` theo report ID và SHA-256 của hai trường nguồn.
+  Khi nội dung thay đổi, link riêng hiển thị thông báo chờ bằng tiếng Anh đến khi dịch xong.
+  Điểm, thời lượng, liên kết video vẫn lấy từ báo cáo gốc. Không phân tích lại video để dịch.
+- Cron `edu_session_review.cron_teacher_english` chạy mỗi 2 phút, tối đa 3 báo cáo mỗi lượt,
+  mặc định tắt khi cài mới. Chỉ bật trên máy đã cài mô hình. DB neutralized bỏ qua.
+  Khi chờ lâu, xem lần chạy gần nhất và lỗi `Offline teacher translation failed`.
+  Không cấp ACL công khai cho bảng dịch. API kiểm tra token và chủ sở hữu buổi học trước khi đọc.
+- Runtime riêng trong volume Odoo tại `/var/lib/odoo/vi-en-v1`. Thư mục `opus` chứa
+  `sentencepiece.model` và `model/` từ [Argos vi_en 1.9](https://argos-net.com/v1/translate-vi_en-1_9.argosmodel)
+  (SHA-256 `EBD51B7189B13ECCB9238A5777DE1D343008C4C05284A8B89610242364433953`).
+  Mô hình OPUS-MT của Jörg Tiedemann và Santhosh Thottingal, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  Thư mục `lib` chứa ctranslate2 4.6.0, sentencepiece 0.2.1, numpy 1.26.4 và PyYAML 6.0.2
+  cho Python 3.10 Linux x86_64. Khi đổi Python cần chuẩn bị wheel tương thích và thử bằng
+  `python3 -I /mnt/extra-addons/edu_session_review/tools/translate_review.py`
+  với stdin là mảng JSON văn bản mẫu. Không ghi văn bản báo cáo thật ra log.
+
 ## Kiểm tra
 
 - Test addon: `--test-enable --test-tags /edu_review_shadow` trên DB thử (mock worker + Drive).

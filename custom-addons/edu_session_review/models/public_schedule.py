@@ -83,11 +83,12 @@ class TeacherScheduleReview(models.AbstractModel):
         if review.state != 'done':
             # Errors can contain internal provider/configuration details. Keep them in the backend.
             return 200, payload
-        text_fields = ('summary', 'lesson_content', 'strengths', 'improvements', 'score_details',
-                       'interaction_comment', 'timing_note', 'timing_details', 'quality_note',
-                       'teaching_started_at', 'time_display', 'score_display', 'ratio_display', 'student_report')
-        report = {name: review[name] or '' for name in text_fields}
+        report = self.env['edu.session.review.english']._for_teacher(review)
         report.update(
+            teaching_started_at=(review.teaching_started_at or '').replace('Phần ', 'Part ', 1),
+            time_display=review.time_display if review.sufficient_data else 'Insufficient data',
+            score_display=review.score_display if review.score_available else 'Score unavailable',
+            ratio_display='%.1f%% of video duration' % review.teaching_percent if review.sufficient_data else '',
             sufficient_data=review.sufficient_data, score_available=review.score_available,
             score_total=review.score_total if review.score_available else None,
             interaction_level=review.interaction_level or '',

@@ -1,7 +1,101 @@
 # Nhận xét AI buổi học
 
+**Từ 14/12/2026 trên .128** — Cả báo cáo Kim Worker và Gemini giữ nguyên bản gốc tiếng Việt.
+Lịch riêng giáo viên dùng [bản dịch tiếng Anh chạy nội bộ](REVIEW_WORKER_SHADOW.md#session-review-trên-lịch-riêng-giáo-viên--14122026).
+Nếu giáo viên thấy thông báo chờ bản dịch, kiểm tra tác vụ dịch và chữ ký nội dung trước.
+Không yêu cầu phân tích lại video vì thiếu bản dịch.
+
+**Bảo mật khi đổi bộ phân tích.** Xác định dữ liệu học viên gửi ra ngoài, thời hạn lưu và quyền truy cập. Giảm thông tin định danh trong yêu cầu khi có thể. Dùng dữ liệu giả để kiểm thử. Không đưa khóa, token, URL video riêng tư hoặc phản hồi thô vào log thường, Git hay tài liệu.
+
+> Phạm vi Gemini. Từ 23/11, đọc [Kim Worker](REVIEW_WORKER_SHADOW.md) trước để xác định nguồn xử lý. Các mốc cấu hình và thử nghiệm bên dưới chỉ phản ánh thời điểm ghi nhận.
+
+
+<!-- ai-youtube-release-20261118 -->
+**Production 18/11 — nguồn YouTube/Drive đã triển khai, giữ17.0.2.3.5:**
+
+- Chỉ báo cáo tạo mới từ lịch học dùng source_policy=youtube_first. Báo cáo
+  đã tồn tại giữ drive_only; upgrade không đổi nguồn, backfill hoặc gửi lại.
+- Chọn riêng từng phần có Drive (phần1 trên session, phần2+ recording.part).
+  Kiểm tra public/uploadStatus=processed/thời lượng và đối chiếu job upload
+  để tránh dùng YouTube của link Drive cũ. Đọc metadata bằng OAuth YouTube
+  sẵn có; không đổi privacy, scope hoặc Billing.
+- YouTube phù hợp: gửi watch URL trực tiếp trong fileData, không tải/gửi lại
+  file video lên Files API. Không đủ điều kiện/metadata lỗi: chuẩn bị Drive.
+  Kiểm tra lại link/quyền/thời lượng trước POST; giữ số phần và mốc thời gian.
+- Không đổi nguồn hoặc tự tạo lượt khác sau khi đã gửi inference hay lưu
+  response/result.503/429 theo retry/quota/lịch đêm cũ; mất phản hồi giữ cờ
+  analysis_started.103→141 đã tiêu thụ quyền một lần, không tự gửi tiếp.
+- Tab Video nguồn có nguồn/link YouTube/ghi chú. Chuẩn bị video100% chưa có
+  nghĩa đã nhận xét xong. Nguồn YouTube không giả số byte upload.
+- Metadata không bảo đảm model sẽ không503/timeout. Theo tài liệu hiện tại,
+  API YouTube URL chỉ hỗ trợ public, Free Tier giới hạn8giờ video/ngày và
+  còn chịu quota model/project: https://ai.google.dev/gemini-api/docs/video-understanding
+- Dev23test nguồn+4monitor đạt lượt cuối;127hồi quy liên quan đạt trước đó.
+  Production16bảng và cấu hình/quyền retry giữ nguyên,9hash/views/assets/HTTP
+  đạt, worker/các cron phục hồi. Chưa inference thật hoặc QA desktop/390px;
+  chưa commit/push. Backup/receipt/log: ai-youtube-release-20261118.
+<!-- /ai-youtube-release-20261118 -->
+
+
+**Production18/11 — Phân tích ngay đã có:** vào Buổi học → Nhận xét AI →
+Phân tích ngay → chọn model → xác nhận. Nút cũng có trong form báo cáo mới nhất.
+Riêng buổi được xác nhận có quyền ưu tiên ngoài giờ2h, worker xử lý khi rảnh;
+giữ quota/cooldown và giãn2phút. Lỗi kết thúc ngoại lệ, retry theo lịch thường.
+Không mở lịch ban ngày cho các buổi khác, không gửi lại unknown inference.
+127test dev đạt, preview wizard bằng Quản lý thường/24 lựa chọn và dữ liệu/config
+production giữ nguyên; không xác nhận phân tích thật trong nghiệm thu. Full backup
+và receipt: ai-immediate-release-20261118. Giữ version17.0.2.3.5, chưa commit/push.
+
+**Dev18/11 — Phân tích ngay:** vào Buổi học → Nhận xét AI → Phân tích ngay,
+chọn model rồi xác nhận. Form báo cáo mới nhất cũng có nút này. Ưu tiên riêng buổi
+được chọn bằng worker hiện có; không đổi model mặc định hoặc lịch các buổi khác.
+Quyền ưu tiên ngoài giờ tồn tại2h, vẫn tôn trọng quota/cooldown và khoảng cách2phút.
+Không ngắt tác vụ đang chạy; nếu worker đang xử lý chính buổi đó, chờ bước hiện tại
+kết thúc. Lỗi làm kết thúc ngoại lệ, thử lại theo lịch thường. Không gửi lại unknown
+inference/response đã lưu; yêu cầu đối chiếu trước. Done có thể tạo lượt mới có
+xác nhận, giữ kết quả cũ; bấm hai lần không tạo trùng. Chỉ Quản lý/tuần chưa khóa/
+buổi chưa hủy/có Drive, config và cron bật. Dev neutralized chỉ xem UI, không gửi.
+127test mock mạng đạt, chưa QA trực quan; chưa deploy production/commit/push.
+
+**Production18/11/2026:** dropdown Gemini đã triển khai/upgrade17.0.2.3.5 và nạp
+24model thật. Vào vùng Nhận xét AI trong cấu hình Google, chọn Model Gemini rồi
+lưu; nút Cập nhật danh sách model chỉ đọc metadata Google. Model hiện tại3.8-flash
+và lịch00:30–05:30VN giữ nguyên; không sửa model các yêu cầu đã gửi. Danh sách không
+xác nhận hạn mức Free Tier, quyền inference hoặc tương thích video/schema.
+Đã phục hồi egress Docker trong nghiệm thu; hai website HTTP200,23cron/worker
+phục hồi. Không gửi video để test.78test dev đạt, chưa QA trực quan/commit/push.
+Full backup/receipt: gemini-models-release-20261118; xem PROJECT_HANDOFF.md.
+
+**Dev18/11/2026 — lựa chọn model:** form cấu hình có dropdown Gemini và nút
+**Cập nhật danh sách model**. Nút này chỉ GET model metadata bằng key đã lưu,
+không gửi video; danh sách được cache, hỗ trợ phân trang, giữ lựa chọn hiện tại
+khi API lỗi hoặc bỏ model. Thay/xóa key làm mất cache. Model chuyên ảnh/giọng nói
+và embedding không được liệt kê cho báo cáo video-to-text. Danh sách không xác
+nhận quyền inference, Free Tier, quota hoặc tương thích video/schema; cần thử
+báo cáo riêng sau khi chọn. review_model vẫn Char để bảo toàn lịch sử, chỉ UI dùng
+Selection. Bản neutralized không gọi API thật; kiểm tra dev dùng mock. Chưa deploy.
+
+**OpenAI dự phòng:** chưa triển khai. ChatGPT Plus không bao gồm API thông thường;
+API có key/billing riêng. Sign in with ChatGPT plan usage là cơ chế riêng cho app
+đủ điều kiện/đăng ký; preview không nhận audio/video/Files upload/transcription,
+nên cần xử lý audio và khung hình riêng, không thay trực tiếp Gemini video.
+Nguồn chính thức đã đối chiếu18/11: [Plus](https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus),
+[SIWC](https://developers.openai.com/siwc/quickstart),
+[giới hạn input](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
+
+**Hiện hành17/11/2026:** production17.0.2.3.5, Gemini3.8-flash, sync/Free Tier;
+chỉ gửi inference00:30–05:30VN, tối thiểu2phút giữa các lượt. Ban ngày vẫn chuẩn bị
+Drive.503 chờ riêng báo cáo;429 tôn trọng cooldown/quota chung. Không tự gửi lại
+yêu cầu mất phản hồi38/104. Xem [lịch phân tích](AI_NIGHT_RECOVERY.md) và phần
+Hiện trạng nhanh trong PROJECT_HANDOFF; các model/version/Batch bên dưới là lịch sử.
+
 Addon: `edu_session_review`, phụ thuộc `edu_video`. Chỉ quản lý GVNN xem/tạo/hủy báo cáo.
 Không chấm điểm hay tự quyết định đánh giá nhân sự.
+
+Production [.128](KIMACADEMY_SERVER_128.md) đã chạy `17.0.2.3.2`, worker bật, chế độ
+sync/Free Tier. Cột **Đã có nhận xét** ở list Buổi học và Video buổi học tự check nếu
+có ít nhất một báo cáo done trong lịch sử; vẫn check khi lần phân tích lại chưa xong.
+Các mục Batch bên dưới mô tả khả năng code/hướng xử lý cũ, không phải chế độ đang dùng.
 
 ## Cấu hình
 
@@ -164,7 +258,7 @@ URL cần bấm phân tích lại thủ công. Không tự phát hiện chỉnh 
 - Khi xong/lỗi/hủy, dọn file trên Gemini; nếu lỗi thì ghi `cleanup_pending` để cron thử lại.
   Tác vụ trực tiếp quá 24 giờ bị dừng; Batch có 36 giờ từ lúc gửi để nhận kết quả.
   Chờ xác nhận hủy trước khi xóa nguồn của Batch. Không xóa Drive/YouTube.
-- Gemini chạy trong worker qua Batch API (hoặc generateContent khi chọn trực tiếp),
+- Production gọi generateContent tuần tự; code cũng còn hỗ trợ Batch nếu được chọn riêng,
   không giữ cuộc hội thoại Interactions.
   Việc xử lý dữ liệu phía nhà cung cấp vẫn theo điều khoản và cấu hình dự án Google.
 - HTTP quá tải/hạn mức được thử lại tối đa 3 lần. Yêu cầu phân tích mất phản hồi không
@@ -176,3 +270,66 @@ URL cần bấm phân tích lại thủ công. Không tự phát hiện chỉnh 
 - Database neutralized không chạy gửi video. Môi trường local sao chép production vẫn cần
   kết nối Drive riêng; không tự sao chép OAuth/token production vào local.
 - Các bài test dùng mock mạng và thư mục tạm; không dùng video học sinh hoặc key thật.
+
+## Menu Xử lý Drive → Nhận xét — chỉ dev .105, 11/11/2026
+
+Đã nâng edu_session_review lên 17.0.2.3.5 trên dev, chưa deploy production.
+Menu dưới Lịch học, ngay sau Xử lý Drive → YouTube; chỉ Quản lý theo ACL review
+hiện hữu. Mỗi dòng là một lần phân tích, không phải kết luận video hiện tại lỗi
+nếu báo cáo cũ đã được thay thế bởi báo cáo done. List readonly 40 dòng/trang,
+ngày/tuần/GV, số video, trạng thái, bước xử lý, % byte Gemini đã nhận, thời gian
+thử lại và lỗi. 100% tải video không đồng nghĩa đã có nhận xét. Bước lỗi lấy
+last_error_stage khi failed để không bị cleanup che; next_attempt chỉ hiện cho
+lượt đang chờ retry, không hiện lịch cleanup như một lịch phân tích lại.
+Nút Cập nhật tiến độ chỉ reload, không gọi Google/tạo/retry lượt phân tích.
+Bộ lọc xử lý/lỗi/done/hủy/chờ thử lại, tìm theo GV/tuần/buổi/ngày/nội dung lỗi.
+Mở dòng/Chi tiết dùng form nhận xét có sẵn, có từng video nguồn và tiến độ phần.
+
+Source mới models/review_monitor.py, views/review_monitor.xml và 3 test mới.
+3 tests đạt (0 lỗi) trên gvnn_video_test_20261109, dùng mock không gửi mạng.
+Đã upgrade đúng addon bằng Dev-105.ps1, backup DB trước upgrade, neutralize lại;
+menu/action/views/read 40 bản ghi đạt, 59 reviews/320 buổi giữ nguyên, cron 0,
+Google/Gemini gửi thật tắt, HTTP 200. Action dev 304, menu 258.
+Gói/backup source/log: C:\ProgramData\KimAcademySourceCopies\review-monitor-dev-20261111.
+Chưa commit/push. Production hiện vẫn review 17.0.2.3.4.
+
+Audit AI production trước yêu cầu menu: 74 done/22 failed lịch sử/1 processing;
+xét mới nhất mỗi buổi: 71 done/10 failed/1 processing. R97 đang upload, bị
+ConnectionError nhưng chưa inference; không reset. R94 canDownload=false được
+Google xác nhận GET metadata, cần chủ file cấp quyền tải; không né quyền. R89
+HTTP503 đã hết retry; R60 có JSON lưu nhưng evidence học sinh start=end=7 giây
+bị validator từ chối; chưa sửa JSON hoặc validator. R59/57/56/53 OAuth lỗi cũ,
+metadata hiện đọc/tải được, chưa requeue. R58 tương tự nhưng tuần khóa; R38 mất
+phản hồi và tuần khóa, R76 chưa xác nhận inference: không tự chạy lại. Chưa có
+thay đổi code/config/ledger production trong audit, không tạo inference mới.
+Việc sửa lỗi AI triệt để trước yêu cầu menu vẫn chưa hoàn tất; không coi menu
+quan sát là bản sửa nguyên nhân lỗi. Audit/log an toàn tại incoming\ai-audit-20261111
+và artifacts/ai-audit-20261111 ở máy D:, không có key/URL video/phản hồi AI thô.
+## Đã deploy menu GVNN, icon và màn hình theo dõi AI — 11/11/2026
+
+Production .128 đã nhận đúng 11 file từ dev .105 sau đối chiếu baseline:
+GVNN giữ 17.0.1.19.1, Video giữ 17.0.1.11.0, Review lên 17.0.2.3.5.
+Cây cuối: Lịch học → Buổi học → Điểm danh / Video; Tuần học giữ trực tiếp;
+Lịch học → Xử lý → YouTube / Nhận xét AI. Toàn bộ 28 menu con active của GVNN
+có Font Awesome sẵn có, giữ tên ngắn/action/thứ tự/quyền đã duyệt.
+Màn hình Nhận xét AI readonly, action 304, có bước xử lý/% byte upload/thử lại/lỗi,
+search/filter và Chi tiết. Chỉ Quản lý được xem như quyền review hiện hữu.
+
+Đã chạy lại 3 test TestReviewMonitor đạt (0 failed/0 errors) trên DB thử;
+production đã upgrade cả 3 addon, kiểm tra cây menu/quyền/view/read 40 báo cáo,
+kế thừa template desktop/mobile và bundle backend/web đạt. So hash đủ 11 file;
+HTTPS/web/tunnel/Công dân số HTTP 200, bridge healthy. Chưa có kiểm tra trực quan
+browser 390px; không suy test template thành UI/performance test.
+
+Backup DB/Odoo/Zalo/source và checksums:
+C:\KimAcademy\backups\gvnn-menus-monitor-20261111.
+Gói/script/log: C:\KimAcademy\incoming\gvnn-menus-monitor-20261111.
+Receipt đã khôi phục: /var/lib/odoo/gvnn-menus-monitor-20261111-flags.restored.json.
+Đã pause/đợi checkpoint, giữ nguyên hash 366 buổi/543 điểm danh/3 recording parts/
+94 video jobs/97 reviews/100 AI parts và kỳ lương/6 dòng lương/6 đơn giá/7 tuần.
+Khôi phục đúng worker video/AI=True và 23 cron. Không tạo hoặc retry inference,
+không reset ledger hay bật Batch/Billing. Màn hình quan sát không sửa các lỗi
+AI đã audit trước đó; việc khắc phục nguyên nhân AI vẫn cần tiếp tục riêng.
+
+Các mục dev-only về màn hình theo dõi/cây menu/tên/icon phía trước đã được deploy
+theo mục này. Source .105 được giữ nguyên; chưa commit/push trong đợt deploy.
