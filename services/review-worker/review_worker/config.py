@@ -41,6 +41,8 @@ class Settings:
     # Speaker diarization (sherpa-onnx) for the per-student review; empty paths = feature off.
     diar_segmentation: str = ''
     diar_embedding: str = ''
+    clip_threads: int = 2
+    clip_retention_days: int = 30
     diar_threshold: float = 1.1   # wespeaker resnet34: 0.5 split one lesson into ~450 voices (09/12/2026)
 
 
@@ -77,6 +79,8 @@ def load():
         tesseract=_env('TESSERACT_BIN', 'tesseract'),
         bind=_env('WORKER_BIND', '127.0.0.1'),
         port=int(_env('WORKER_PORT', '8090')),
+        clip_threads=int(_env('WORKER_CLIP_THREADS', '2')),
+        clip_retention_days=int(_env('WORKER_CLIP_RETENTION_DAYS', '30')),
         diar_segmentation=_env('DIAR_SEGMENTATION_MODEL'),
         diar_embedding=_env('DIAR_EMBEDDING_MODEL'),
         diar_threshold=float(_env('DIAR_THRESHOLD', '1.1')),

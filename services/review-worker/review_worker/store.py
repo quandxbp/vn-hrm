@@ -22,6 +22,21 @@ def canonical_hash(payload):
                                      separators=(',', ':')).encode()).hexdigest()
 
 
+def validate_parts(parts):
+    if not isinstance(parts, list) or not 1 <= len(parts) <= 10:
+        raise ValueError('parts')
+    numbers = []
+    for part in parts:
+        if (not isinstance(part, dict) or type(part.get('number')) is not int or not 1 <= part['number'] <= 99
+                or type(part.get('size')) is not int or not 0 < part['size'] <= 2 * 1024 ** 3
+                or not re.fullmatch(r'[0-9a-f]{32}', str(part.get('md5', '')))):
+            raise ValueError('part')
+        numbers.append(part['number'])
+    if len(set(numbers)) != len(numbers):
+        raise ValueError('part')
+    return numbers
+
+
 def validate_spec(spec):
     """Validate the job spec sent by Odoo. Raise ValueError with a short code."""
     if not isinstance(spec, dict) or set(spec) - {'roster', 'planned_minutes', 'parts', 'prompt_version', 'others'}:
@@ -34,18 +49,7 @@ def validate_spec(spec):
             or not isinstance(row.get('aliases', []), list) or len(row.get('aliases', [])) > 5
             or any(not isinstance(a, str) or len(a) > 200 for a in row.get('aliases', [])) for row in others)):
         raise ValueError('others')
-    parts = spec.get('parts')
-    if not isinstance(parts, list) or not 1 <= len(parts) <= 10:
-        raise ValueError('parts')
-    numbers = []
-    for part in parts:
-        if (not isinstance(part, dict) or type(part.get('number')) is not int or not 1 <= part['number'] <= 99
-                or type(part.get('size')) is not int or not 0 < part['size'] <= 2 * 1024 ** 3
-                or not re.fullmatch(r'[0-9a-f]{32}', str(part.get('md5', '')))):
-            raise ValueError('part')
-        numbers.append(part['number'])
-    if len(set(numbers)) != len(numbers):
-        raise ValueError('part')
+    validate_parts(spec.get('parts'))
     roster = spec.get('roster') or []
     if not isinstance(roster, list) or len(roster) > 60:
         raise ValueError('roster')
@@ -61,6 +65,8 @@ def validate_spec(spec):
 
 
 class Store:
+    validate = staticmethod(validate_spec)
+
     def __init__(self, data_dir):
         self.root = Path(data_dir)
         (self.root / 'jobs').mkdir(parents=True, exist_ok=True)
@@ -96,7 +102,7 @@ class Store:
     # ----- job lifecycle -------------------------------------------------
     def create(self, key, spec):
         """Idempotent create. Same key + same spec returns the existing job; else Conflict."""
-        validate_spec(spec)
+        self.validate(spec)
         self.job_dir(key)
         digest = canonical_hash(spec)
         now = time.time()

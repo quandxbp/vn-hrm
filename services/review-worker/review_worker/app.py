@@ -6,6 +6,8 @@ PUT    /v1/jobs/{key}/parts/{n}       append bytes; header Content-Range: bytes 
 POST   /v1/jobs/{key}/start           queue once all parts are verified (idempotent)
 POST   /v1/jobs/{key}/ack             Odoo stored the result: purge files, keep receipt
 DELETE /v1/jobs/{key}                 cancel and purge
+PUT/GET/parts/start on /v1/clips/{key} work the same for highlight clips (spec: parts + clips);
+GET    /v1/clips/{key}/files/{id}     one cut MP4, until it expires
 GET    /healthz                       liveness, no auth
 """
 import hashlib
@@ -18,9 +20,10 @@ import time
 from datetime import datetime
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse
 
-from . import PIPELINE_VERSION
+from . import PIPELINE_VERSION, clips
 from .config import load
 from .pipeline import Cancelled, Pipeline, after_failure, quota_until
 from .store import KEY, Conflict, Store
@@ -31,6 +34,7 @@ MAX_CHUNK = 64 * 1024 ** 2
 
 settings = load()
 store = Store(settings.data_dir)
+clip_store = clips.ClipStore(settings.data_dir / 'clips')
 app = FastAPI(title='Kim review worker', docs_url=None, redoc_url=None, openapi_url=None)
 upload_lock = threading.Lock()
 
@@ -41,10 +45,10 @@ def auth(authorization: str = Header(default='')):
         raise HTTPException(401, 'unauthorized')
 
 
-def job_or_404(key):
+def job_or_404(key, where=store):
     if not KEY.fullmatch(key):
         raise HTTPException(400, 'key')
-    job = store.get(key)
+    job = where.get(key)
     if not job:
         raise HTTPException(404, 'not_found')
     return job
@@ -55,28 +59,20 @@ def health():
     return {'ok': True, 'pipeline_version': PIPELINE_VERSION, 'backend': settings.synth_backend}
 
 
-@app.put('/v1/jobs/{key}', dependencies=[Depends(auth)])
-async def create(key: str, request: Request):
+async def create_job(where, key, request):
     try:
-        job = store.create(key, await request.json())
+        return where.create(key, await request.json())
     except Conflict as exc:
         raise HTTPException(409, str(exc))
     except ValueError as exc:
         raise HTTPException(422, str(exc))
-    return job
 
 
-@app.get('/v1/jobs/{key}', dependencies=[Depends(auth)])
-def status(key: str):
-    return job_or_404(key)
-
-
-@app.put('/v1/jobs/{key}/parts/{number}', dependencies=[Depends(auth)])
-async def upload(key: str, number: int, request: Request, content_range: str = Header(default='')):
-    job = job_or_404(key)
+async def receive(where, key, number, request, content_range):
+    job = job_or_404(key, where)
     if job['state'] != 'receiving':
         raise HTTPException(409, 'not_receiving')
-    part = next((p for p in store.spec(key)['parts'] if p['number'] == number), None)
+    part = next((p for p in where.spec(key)['parts'] if p['number'] == number), None)
     if not part:
         raise HTTPException(404, 'part')
     if job['parts'][str(number)]['verified']:
@@ -87,24 +83,31 @@ async def upload(key: str, number: int, request: Request, content_range: str = H
     start, end, total = map(int, match.groups())
     if total != part['size'] or end < start or end >= total or end - start + 1 > MAX_CHUNK:
         raise HTTPException(400, 'content_range')
-    path = store.part_path(key, number)
+    # Read the body before taking the lock: waiting for the network while holding it would block the
+    # event loop for good as soon as a review and a clip job upload at the same time.
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > end - start + 1:
+            raise HTTPException(400, 'length')
+    if len(data) != end - start + 1:
+        raise HTTPException(400, 'length')
+    return await run_in_threadpool(append, where, key, part, start, end, data)
+
+
+def append(where, key, part, start, end, data):
+    number = part['number']
+    path = where.part_path(key, number)
     with upload_lock:
         received = path.stat().st_size if path.exists() else 0
         if start != received:
             # Client resumes from GET .../parts[n].received
             return JSONResponse({'error': 'offset', 'received': received}, status_code=409)
-        if shutil.disk_usage(path.parent).free < (end - start + 1) + 2 * 1024 ** 3:
+        if shutil.disk_usage(path.parent).free < len(data) + 2 * 1024 ** 3:
             raise HTTPException(507, 'disk')
-        data = bytearray()
-        async for chunk in request.stream():
-            data.extend(chunk)
-            if len(data) > end - start + 1:
-                raise HTTPException(400, 'length')
-        if len(data) != end - start + 1:
-            raise HTTPException(400, 'length')
         with path.open('ab') as output:
             output.write(data)
-        if end + 1 == total:
+        if end + 1 == part['size']:
             digest = hashlib.md5()
             with path.open('rb') as source:
                 for block in iter(lambda: source.read(8 * 1024 ** 2), b''):
@@ -112,17 +115,66 @@ async def upload(key: str, number: int, request: Request, content_range: str = H
             if digest.hexdigest() != part['md5']:
                 path.unlink(missing_ok=True)
                 raise HTTPException(422, 'md5')
-            store.mark_verified(key, number)
-    return store.get(key)
+            where.mark_verified(key, number)
+    return where.get(key)
+
+
+def start_job(where, key):
+    job_or_404(key, where)
+    try:
+        return where.start(key)
+    except Conflict as exc:
+        raise HTTPException(409, str(exc))
+
+
+@app.put('/v1/jobs/{key}', dependencies=[Depends(auth)])
+async def create(key: str, request: Request):
+    return await create_job(store, key, request)
+
+
+@app.get('/v1/jobs/{key}', dependencies=[Depends(auth)])
+def status(key: str):
+    return job_or_404(key)
+
+
+@app.put('/v1/jobs/{key}/parts/{number}', dependencies=[Depends(auth)])
+async def upload(key: str, number: int, request: Request, content_range: str = Header(default='')):
+    return await receive(store, key, number, request, content_range)
 
 
 @app.post('/v1/jobs/{key}/start', dependencies=[Depends(auth)])
 def start(key: str):
-    job_or_404(key)
-    try:
-        return store.start(key)
-    except Conflict as exc:
-        raise HTTPException(409, str(exc))
+    return start_job(store, key)
+
+
+# ----------------------------------------------------------------- highlight clips
+@app.put('/v1/clips/{key}', dependencies=[Depends(auth)])
+async def clip_create(key: str, request: Request):
+    return await create_job(clip_store, key, request)
+
+
+@app.get('/v1/clips/{key}', dependencies=[Depends(auth)])
+def clip_status(key: str):
+    return job_or_404(key, clip_store)
+
+
+@app.put('/v1/clips/{key}/parts/{number}', dependencies=[Depends(auth)])
+async def clip_upload(key: str, number: int, request: Request, content_range: str = Header(default='')):
+    return await receive(clip_store, key, number, request, content_range)
+
+
+@app.post('/v1/clips/{key}/start', dependencies=[Depends(auth)])
+def clip_start(key: str):
+    return start_job(clip_store, key)
+
+
+@app.get('/v1/clips/{key}/files/{clip_id}', dependencies=[Depends(auth)])
+def clip_file(key: str, clip_id: int):
+    job = job_or_404(key, clip_store)
+    path = clip_store.clip_path(key, clip_id)
+    if job['state'] != 'done' or job['purged'] or not path.exists():
+        raise HTTPException(404, 'clip')
+    return FileResponse(path, media_type='video/mp4')
 
 
 @app.post('/v1/jobs/{key}/ack', dependencies=[Depends(auth)])
@@ -186,3 +238,4 @@ def boot():
     if not settings.token or len(settings.token) < 32:
         raise RuntimeError('WORKER_TOKEN must be set (32+ chars)')
     threading.Thread(target=runner, name='runner', daemon=True).start()
+    threading.Thread(target=clips.runner, args=(clip_store, settings), name='clips', daemon=True).start()
