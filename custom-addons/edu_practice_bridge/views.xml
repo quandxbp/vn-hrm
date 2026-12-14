@@ -1,0 +1,47 @@
+<odoo>
+    <record id="class_form" model="ir.ui.view">
+        <field name="name">edu.class.practice</field>
+        <field name="model">edu.class</field>
+        <field name="inherit_id" ref="edu_gvnn.view_edu_class_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="inside">
+                <page string="Practice Hub" groups="edu_gvnn.group_edu_staff">
+                    <field name="practice_open" invisible="1"/>
+                    <h3>Global Success 6 · Unit 1</h3>
+                    <p invisible="practice_open">Phòng đang đóng. Mở phòng rồi cấp mật khẩu để học viên vào luyện tập.</p>
+                    <button name="action_practice_open" type="object" string="Mở phòng" icon="fa-unlock" class="btn-primary" invisible="practice_open"/>
+                    <div invisible="not practice_open">
+                        <p>Gửi đường dẫn và mật khẩu cho lớp. Mật khẩu mới chỉ hiển thị một lần.</p>
+                        <field name="practice_url" widget="CopyClipboardChar" readonly="1"/>
+                        <div class="mt-3 d-flex gap-2">
+                            <button name="action_practice_password" type="object" string="Cấp mật khẩu mới" class="btn-primary" icon="fa-key" confirm="Mật khẩu cũ và các phiên đang mở sẽ hết hiệu lực. Tiếp tục?"/>
+                            <button name="action_practice_close" type="object" string="Khóa phòng" icon="fa-lock" class="btn-secondary" confirm="Khóa phòng luyện tập của lớp này?"/>
+                        </div>
+                    </div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+    <record id="student_form" model="ir.ui.view">
+        <field name="name">edu.student.practice</field>
+        <field name="model">edu.student</field>
+        <field name="inherit_id" ref="edu_gvnn.view_edu_student_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="inside">
+                <page string="Kết quả luyện tập" groups="edu_gvnn.group_edu_staff">
+                    <div class="mb-3"><span class="badge text-bg-info">Tự chọn tên</span> Kết quả luyện tập chưa xác minh danh tính.</div>
+                    <field name="practice_attempts" nolabel="1">
+                        <tree create="0" edit="0" delete="0">
+                            <field name="submitted_at" string="Ngày nộp"/>
+                            <field name="class_id" string="Lớp"/>
+                            <field name="activity" string="Bài tập"/>
+                            <field name="grade" string="Điểm" widget="badge" decoration-info="1"/>
+                            <field name="completion" string="Tiến độ"/>
+                            <field name="revision" string="Phiên bản"/>
+                        </tree>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

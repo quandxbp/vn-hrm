@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_practice_read,practice results,model_edu_practice_result,edu_gvnn.group_edu_staff,1,0,0,0
+access_practice_receipt,practice receipts,model_edu_practice_receipt,edu_gvnn.group_edu_manager,1,0,0,0
