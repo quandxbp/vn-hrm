@@ -24,7 +24,7 @@
     </record>
 
     <record id="action_report_edu_payroll_direct" model="ir.actions.report">
-        <field name="name">Bảng lương GV trực tiếp</field>
+        <field name="name">Bảng đối soát GV trực tiếp</field>
         <field name="model">edu.payroll.period</field>
         <field name="report_type">qweb-pdf</field>
         <field name="report_name">edu_gvnn.report_payroll_direct</field>
@@ -36,93 +36,178 @@
     </record>
 
     <template id="payroll_report_body">
-        <div class="page" style="font-size: 12px;">
-            <h3 class="text-center" t-esc="title"/>
-            <p class="text-center">
-                <t t-if="subtitle"><span t-esc="subtitle"/> - </t>
-                Tháng <span t-esc="o.date_from.strftime('%m/%Y')"/>
-                (<span t-esc="o.date_from.strftime('%d/%m/%Y')"/> - <span t-esc="o.date_to.strftime('%d/%m/%Y')"/>)
-            </p>
-            <table class="table table-sm table-bordered">
+        <t t-set="lines" t-value="report['lines']"/>
+        <t t-set="with_agency" t-value="report['with_agency']"/>
+        <style t-if="not preview" type="text/css">
+            .edu_payroll_document { font-size: 11px; color: #243247; }
+            .edu_payroll_document_header { border-bottom: 2px solid #234879; padding-bottom: 10px; margin-bottom: 17px; }
+            .edu_payroll_document_header h2 { color: #1c3960; font-size: 22px; margin: 0 0 5px; }
+            .edu_payroll_document_header p { margin: 0; }
+            .edu_payroll_document_section { font-size: 15px; color: #1c3960; margin: 0 0 9px; }
+            .edu_payroll_document table { width: 100%; border-collapse: collapse; }
+            .edu_payroll_document thead { display: table-header-group; }
+            .edu_payroll_document tr { page-break-inside: avoid; }
+            .edu_payroll_document th, .edu_payroll_document td { padding: 6px 7px; border: 1px solid #dce5ef; }
+            .edu_payroll_document thead th { background: #eaf0f8; color: #1c3960; }
+            .edu_payroll_document tbody tr:nth-child(even) { background: #f7f9fc; }
+            .edu_payroll_document tfoot th { background: #edf3f9; }
+            .edu_payroll_document .text-end { text-align: right; white-space: nowrap; }
+            .edu_payroll_document_details .edu_payroll_document_table { table-layout: fixed; }
+            /* wkhtmltopdf can paint repeated headers over a row at the page break. */
+            .edu_payroll_document_details thead,
+            .edu_payroll_document_details tfoot { display: table-row-group; }
+            .edu_payroll_document_details th:nth-child(1) { width: 11%; }
+            .edu_payroll_document_details th:nth-child(2) { width: 14%; }
+            .edu_payroll_document_details th.edu_payroll_document_students { width: 32%; }
+            .edu_payroll_document_details th:nth-child(4) { width: 10%; }
+            .edu_payroll_document_details th:nth-child(5) { width: 10%; }
+            .edu_payroll_document_details th:nth-child(6) { width: 11%; }
+            .edu_payroll_document_details th:nth-child(7) { width: 12%; }
+            .edu_payroll_document_speaking { display: inline-block; padding: 2px 6px; border: 1px solid #b4cae8; border-radius: 4px; color: #204879; background: #e9f2ff; font-size: 9px; font-weight: bold; white-space: nowrap; }
+            .edu_payroll_document_details .edu_student_en { display: block; font-weight: bold; }
+            .edu_payroll_document_details .edu_student_vi { display: block; color: #52637a; font-size: 9px; }
+            .edu_payroll_document_details .edu_student_tag { display: block; white-space: normal; word-wrap: break-word; }
+            .edu_payroll_document_details .edu_student_tag + .edu_student_tag { margin-top: 4px; }
+            .edu_payroll_document_details .edu_student_absent { color: #52637a; }
+            .edu_payroll_document_details .edu_student_absence { color: #864308; font-size: 9px; }
+            .edu_payroll_document_details .edu_time_range_picker { white-space: nowrap; }
+            .edu_payroll_document_details .edu_time_range_duration,
+            .edu_payroll_document_type { display: inline-block; padding: 1px 5px; border-radius: 4px; background: #edf3f9; color: #234879; font-size: 9px; white-space: nowrap; }
+            .edu_payroll_document_hours, .edu_payroll_document_amount { font-weight: bold; }
+        </style>
+        <div t-att-class="'edu_payroll_document' if preview else 'page edu_payroll_document'">
+            <header class="edu_payroll_document_header">
+                <h2 t-esc="report['title']"/>
+                <p>
+                    <t t-if="report['subtitle']"><span t-esc="report['subtitle']"/> · </t>
+                    Kỳ <strong t-esc="o.date_from.strftime('%m/%Y')"/> ·
+                    <span t-esc="o.date_from.strftime('%d/%m/%Y')"/> – <span t-esc="o.date_to.strftime('%d/%m/%Y')"/>
+                </p>
+            </header>
+            <h3 class="edu_payroll_document_section">Tổng hợp theo giáo viên</h3>
+            <p t-if="not lines" class="text-muted">Kỳ này chưa có dữ liệu đối soát.</p>
+            <div t-if="lines" class="table-responsive">
+            <table class="table table-sm edu_payroll_document_table">
                 <thead>
                     <tr>
-                        <th>STT</th>
                         <th>Giáo viên</th>
+                        <th t-if="with_agency">Agency</th>
                         <th class="text-end">Số buổi</th>
-                        <th class="text-end">Số giờ</th>
-                        <th class="text-end">Đơn giá cuối tháng (đ/giờ)</th>
-                        <th class="text-end">Thành tiền (đ)</th>
+                        <th class="text-end">Giờ tính lương</th>
+                        <th class="text-end">Lương nội bộ</th>
                         <t t-if="with_agency">
                             <th class="text-end">Giờ Agency</th>
-                            <th class="text-end">Tiền Agency (đ)</th>
-                            <th class="text-end">Lệch giờ</th>
-                            <th class="text-end">Lệch tiền (đ)</th>
+                            <th class="text-end">Lương Agency</th>
+                            <th class="text-end">Chênh giờ</th>
+                            <th class="text-end">Chênh lương</th>
                         </t>
                     </tr>
                 </thead>
                 <tbody>
                     <t t-foreach="lines" t-as="line">
                         <tr>
-                            <td><span t-esc="line_index + 1"/></td>
                             <td><span t-esc="line.teacher_id.name"/></td>
+                            <td t-if="with_agency"><span t-esc="line.agency_id.name or '—'"/></td>
                             <td class="text-end"><span t-esc="line.session_count"/></td>
                             <td class="text-end"><span t-esc="'{:,.2f}'.format(line.hours)"/></td>
-                            <td class="text-end"><span t-esc="'{:,.0f}'.format(line.rate_end_month)"/></td>
-                            <td class="text-end"><span t-esc="'{:,.0f}'.format(line.amount)"/></td>
+                            <td class="text-end"><span t-field="line.amount"/></td>
                             <t t-if="with_agency">
                                 <td class="text-end"><span t-esc="'{:,.2f}'.format(line.agency_hours)"/></td>
-                                <td class="text-end"><span t-esc="'{:,.0f}'.format(line.agency_amount)"/></td>
+                                <td class="text-end"><span t-field="line.agency_amount"/></td>
                                 <td class="text-end"><span t-esc="'{:,.2f}'.format(line.diff_hours)"/></td>
-                                <td class="text-end"><span t-esc="'{:,.0f}'.format(line.diff_amount)"/></td>
+                                <td class="text-end"><span t-field="line.diff_amount"/></td>
                             </t>
                         </tr>
                     </t>
                 </tbody>
                 <tfoot>
                     <tr>
-                        <th colspan="2">Tổng</th>
+                        <th t-att-colspan="2 if with_agency else 1">Tổng kỳ</th>
                         <th class="text-end"><span t-esc="sum(lines.mapped('session_count'))"/></th>
                         <th class="text-end"><span t-esc="'{:,.2f}'.format(sum(lines.mapped('hours')))"/></th>
-                        <th/>
-                        <th class="text-end"><span t-esc="'{:,.0f}'.format(sum(lines.mapped('amount')))"/></th>
+                        <th class="text-end"><span t-out="sum(lines.mapped('amount'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></th>
                         <t t-if="with_agency">
                             <th class="text-end"><span t-esc="'{:,.2f}'.format(sum(lines.mapped('agency_hours')))"/></th>
-                            <th class="text-end"><span t-esc="'{:,.0f}'.format(sum(lines.mapped('agency_amount')))"/></th>
+                            <th class="text-end"><span t-out="sum(lines.mapped('agency_amount'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></th>
                             <th class="text-end"><span t-esc="'{:,.2f}'.format(sum(lines.mapped('diff_hours')))"/></th>
-                            <th class="text-end"><span t-esc="'{:,.0f}'.format(sum(lines.mapped('diff_amount')))"/></th>
+                            <th class="text-end"><span t-out="sum(lines.mapped('diff_amount'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></th>
                         </t>
                     </tr>
                 </tfoot>
             </table>
+            </div>
             <t t-foreach="lines.filtered(lambda l: l.session_count)" t-as="line">
-                <div style="page-break-before: always;">
-                    <h5>Chi tiết buổi dạy: <span t-esc="line.teacher_id.name"/> - tháng <span t-esc="o.date_from.strftime('%m/%Y')"/></h5>
-                    <table class="table table-sm table-bordered">
+                <div class="edu_payroll_document_details" t-att-style="None if preview else 'page-break-before: always;'">
+                    <h3 class="edu_payroll_document_section"><span>Chi tiết tiết dạy</span> · <strong t-esc="line.teacher_id.name"/></h3>
+                    <t t-set="sessions" t-value="o._get_sessions(line.teacher_id).filtered(lambda s: s.paid_hours > 0)"/>
+                    <div t-att-class="'table-responsive' if preview else None">
+                    <table class="table table-sm edu_payroll_document_table">
                         <thead>
                             <tr>
                                 <th>Ngày</th>
-                                <th>Giờ bắt đầu</th>
-                                <th>Giờ kết thúc</th>
-                                <th>Loại buổi</th>
+                                <th>Thời gian</th>
+                                <th class="edu_payroll_document_students">Danh sách học sinh</th>
+                                <th>Loại lớp</th>
                                 <th class="text-end">Giờ tính lương</th>
-                                <th class="text-end">Đơn giá (đ/giờ)</th>
-                                <th class="text-end">Thành tiền (đ)</th>
+                                <th class="text-end">Đơn giá / 1,0</th>
+                                <th class="text-end">Thành tiền</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <t t-foreach="o._get_sessions(line.teacher_id).filtered(lambda s: s.paid_hours > 0)" t-as="s">
+                            <t t-foreach="sessions" t-as="s">
                                 <tr>
-                                    <td><span t-esc="s.date.strftime('%d/%m/%Y')"/></td>
-                                    <td><span t-esc="'%02d:%02d' % (int(s.time_start), round((s.time_start % 1) * 60)) if (s.time_start or s.time_end) else ''"/></td>
-                                    <td><span t-esc="'%02d:%02d' % (int(s.time_end), round((s.time_end % 1) * 60)) if (s.time_start or s.time_end) else ''"/></td>
-                                    <td><span t-field="s.session_type"/></td>
-                                    <td class="text-end"><span t-esc="'{:,.2f}'.format(s.paid_hours)"/></td>
-                                    <td class="text-end"><span t-esc="'{:,.0f}'.format(s.teacher_rate)"/></td>
-                                    <td class="text-end"><span t-esc="'{:,.0f}'.format(s.teacher_amount)"/></td>
+                                    <td class="text-nowrap"><span t-out="s.date.strftime('%d/%m/%Y')"/></td>
+                                    <td>
+                                        <div t-if="s.time_start or s.time_end" class="o_field_edu_session_time_range">
+                                            <div class="edu_time_range edu_time_range_readonly">
+                                                <span class="edu_time_range_picker">
+                                                    <i t-if="preview" class="fa fa-clock-o edu_time_range_icon" title="Thời gian" aria-hidden="true"/>
+                                                    <span class="edu_time_range_value" t-out="o._payroll_report_time(s.time_start)"/>
+                                                    <span class="edu_time_range_arrow">→</span>
+                                                    <span class="edu_time_range_value" t-out="o._payroll_report_time(s.time_end)"/>
+                                                </span>
+                                                <span class="edu_time_range_duration">
+                                                    <t t-out="(round(s.time_end * 60) - round(s.time_start * 60)) % 1440"/> phút<t t-if="s.time_end &lt; s.time_start"> · +1 ngày</t>
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <span t-else="" class="text-muted">—</span>
+                                    </td>
+                                    <td class="edu_payroll_document_students">
+                                        <div class="edu_student_tags">
+                                            <t t-foreach="s.student_badge_data or []" t-as="student">
+                                                <span t-attf-class="edu_student_tag #{'' if student['present'] else 'edu_student_absent'}">
+                                                    <i t-if="preview" class="fa fa-user edu_student_icon" title="Học viên" aria-hidden="true"/>
+                                                    <span class="edu_student_names">
+                                                        <span class="edu_student_en" t-out="student['english'] or student['name']"/>
+                                                        <span t-if="student['english'] and student['name']" class="edu_student_vi" t-out="student['name']"/>
+                                                    </span>
+                                                    <span t-if="not student['present']" class="edu_student_absence">Nghỉ</span>
+                                                </span>
+                                            </t>
+                                            <span t-if="not s.student_badge_data" class="text-muted">—</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span t-if="s.session_type == 'testing'" class="edu_payroll_document_speaking">SPEAKING</span>
+                                        <span t-else="" class="edu_payroll_document_type" t-field="s.teacher_rate_type"/>
+                                    </td>
+                                    <td class="text-end edu_payroll_document_hours"><span t-esc="'{:,.2f}'.format(s.paid_hours)"/></td>
+                                    <td class="text-end"><span t-field="s.teacher_rate"/></td>
+                                    <td class="text-end edu_payroll_document_amount"><span t-field="s.teacher_amount"/></td>
                                 </tr>
                             </t>
                         </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="4">Tổng theo giáo viên</th>
+                                <th class="text-end"><span t-esc="'{:,.2f}'.format(sum(sessions.mapped('paid_hours')))"/></th>
+                                <th/>
+                                <th class="text-end"><span t-out="sum(sessions.mapped('teacher_amount'))" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></th>
+                            </tr>
+                        </tfoot>
                     </table>
+                    </div>
                 </div>
             </t>
         </div>
@@ -131,10 +216,7 @@
     <template id="report_payroll_agency">
         <t t-call="web.basic_layout">
             <t t-foreach="docs" t-as="o">
-                <t t-set="lines" t-value="o.line_ids.filtered(lambda l: l.teacher_type == 'agency' and (l.session_count or l.agency_hours or l.agency_amount))"/>
-                <t t-set="title" t-value="'BẢNG ĐỐI SOÁT GIỜ DẠY VÀ LƯƠNG GIÁO VIÊN'"/>
-                <t t-set="subtitle" t-value="', '.join(lines.mapped('agency_id.name'))"/>
-                <t t-set="with_agency" t-value="True"/>
+                <t t-set="report" t-value="o._payroll_report_data('agency')"/>
                 <t t-call="edu_gvnn.payroll_report_body"/>
             </t>
         </t>
@@ -143,10 +225,7 @@
     <template id="report_payroll_direct">
         <t t-call="web.basic_layout">
             <t t-foreach="docs" t-as="o">
-                <t t-set="lines" t-value="o.line_ids.filtered(lambda l: l.teacher_type == 'direct' and l.session_count)"/>
-                <t t-set="title" t-value="'BẢNG LƯƠNG GIÁO VIÊN LÀM VIỆC TRỰC TIẾP'"/>
-                <t t-set="subtitle" t-value="False"/>
-                <t t-set="with_agency" t-value="False"/>
+                <t t-set="report" t-value="o._payroll_report_data('direct')"/>
                 <t t-call="edu_gvnn.payroll_report_body"/>
             </t>
         </t>

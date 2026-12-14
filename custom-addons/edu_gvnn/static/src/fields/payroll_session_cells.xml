@@ -1,0 +1,99 @@
+<templates xml:space="preserve">
+    <t t-name="edu_gvnn.PayrollSessionsField" t-inherit="web.X2ManyField" t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('o_x2m_control_panel')]" position="before">
+            <div class="edu_payroll_student_filter">
+                <div class="edu_payroll_student_search">
+                    <label for="edu-payroll-student-search">Lọc học viên</label>
+                    <div class="edu_payroll_student_search_box" t-ref="studentSearch"
+                         t-att-class="{'has-selection': filter.selected}">
+                        <i class="fa fa-search edu_payroll_search_icon" aria-hidden="true"/>
+                        <AutoComplete id="'edu-payroll-student-search'" class="'edu_payroll_student_autocomplete'"
+                            placeholder="'Tên tiếng Việt hoặc tiếng Anh'" value="filter.selected ? filter.selected.label : ''"
+                            sources="studentSources" onSelect.bind="selectStudent"/>
+                        <button t-if="filter.selected" type="button" class="edu_payroll_search_clear"
+                                t-on-click="clearFilter" title="Bỏ lọc" aria-label="Bỏ lọc học viên">
+                            <i class="fa fa-times" aria-hidden="true"/>
+                        </button>
+                    </div>
+                </div>
+                <span t-if="filter.loading" role="status" class="edu_payroll_filter_result">Đang lọc…</span>
+                <span t-elif="filter.error" role="alert" class="text-danger">Không tải được kết quả. Hãy thử lại.</span>
+                <span t-elif="filter.list" role="status" class="edu_payroll_filter_result">
+                    <t t-esc="list.count"/> buổi phù hợp
+                </span>
+            </div>
+        </xpath>
+        <xpath expr="//div[hasclass('o_cp_pager')]" position="attributes">
+            <attribute name="t-if">list.count > list.limit</attribute>
+        </xpath>
+    </t>
+    <t t-name="edu_gvnn.PayrollStudentOption">
+        <span t-if="option.unselectable" class="edu_payroll_search_empty" t-esc="option.label"/>
+        <span t-else="" class="edu_payroll_search_option">
+            <i class="fa fa-user-o edu_payroll_search_avatar" aria-hidden="true"/>
+            <span class="edu_payroll_search_names">
+                <strong t-esc="option.primaryName"/>
+                <small t-if="option.secondaryName" t-esc="option.secondaryName"/>
+            </span>
+        </span>
+    </t>
+    <t t-name="edu_gvnn.PayrollWeekField">
+        <div t-if="week" class="edu_payroll_week" t-att-title="week.title + (week.dates ? ' · ' + week.dates : '')">
+            <span class="edu_payroll_week_label" t-att-data-week-color="week.color">
+                <i class="fa fa-calendar-o" aria-hidden="true"/>
+                <span t-esc="week.title"/>
+            </span>
+            <span t-if="week.dates" class="edu_payroll_week_dates" t-esc="week.dates"/>
+        </div>
+        <span t-else="" class="text-muted">—</span>
+    </t>
+    <t t-name="edu_gvnn.PayrollAttendanceField">
+        <div class="edu_payroll_students">
+            <div t-foreach="students" t-as="student" t-key="student.id"
+                 class="edu_payroll_student" t-att-class="{'edu_payroll_student_absent': !student.present}">
+                <span class="edu_payroll_student_avatar" aria-hidden="true">
+                    <i class="fa fa-user-o"/>
+                </span>
+                <div class="edu_payroll_student_names">
+                    <span class="edu_payroll_student_primary" t-esc="student.english || student.name"/>
+                    <span t-if="student.english and student.name" class="edu_payroll_student_secondary" t-esc="student.name"/>
+                </div>
+                <span class="edu_payroll_attendance_status">
+                    <i t-att-class="student.present ? 'fa fa-check' : 'fa fa-times'" aria-hidden="true"/>
+                    <t t-esc="student.present ? 'Có mặt' : 'Nghỉ'"/>
+                </span>
+            </div>
+            <span t-if="!students.length" class="edu_payroll_students_empty">Chưa có học viên</span>
+        </div>
+    </t>
+    <t t-name="edu_gvnn.PayrollVideoLinksField">
+        <div class="edu_payroll_video_links">
+            <t t-foreach="sources" t-as="source" t-key="source.label">
+                <a t-if="source.parts.length === 1" class="edu_payroll_video_source"
+                   t-att-href="source.parts[0].url" target="_blank" rel="noopener noreferrer"
+                   t-att-title="'Mở ' + source.label + ' trong tab mới'" t-on-click.stop="() => {}">
+                    <i class="fa fa-check-square-o" aria-hidden="true"/>
+                    <span t-esc="source.label"/>
+                </a>
+                <details t-elif="source.parts.length > 1">
+                    <summary class="edu_payroll_video_source" t-on-click.stop="() => {}">
+                        <i class="fa fa-check-square-o" aria-hidden="true"/>
+                        <span t-esc="source.label"/>
+                        <i class="fa fa-angle-down" aria-hidden="true"/>
+                    </summary>
+                    <div class="edu_payroll_video_parts">
+                        <a t-foreach="source.parts" t-as="part" t-key="part.number" t-att-href="part.url"
+                           target="_blank" rel="noopener noreferrer" t-on-click.stop="() => {}"
+                           t-att-title="'Mở ' + source.label + ' · Phần ' + part.number">
+                            Phần <t t-esc="part.number"/>
+                        </a>
+                    </div>
+                </details>
+                <span t-else="" class="edu_payroll_video_source text-muted" t-att-title="'Chưa có link ' + source.label">
+                    <i class="fa fa-square-o" aria-hidden="true"/>
+                    <span t-esc="source.label"/><span class="visually-hidden"> (chưa có link)</span>
+                </span>
+            </t>
+        </div>
+    </t>
+</templates>

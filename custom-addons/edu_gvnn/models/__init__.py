@@ -12,6 +12,7 @@ from . import edu_tuition_payment
 from . import tuition_collection_history
 from . import edu_payroll_period
 from . import edu_payroll_line
+from . import payroll_dashboard
 from . import edu_other_expense
 from . import edu_week_alert
 from . import edu_report_finance

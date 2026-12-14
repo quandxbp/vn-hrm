@@ -19,6 +19,7 @@ access_edu_tuition_payment_manager,edu.tuition.payment manager,model_edu_tuition
 access_edu_tuition_collection_history_staff,edu.tuition.collection.history staff,model_edu_tuition_collection_history,group_edu_staff,1,0,0,0
 access_edu_payroll_period_manager,edu.payroll.period manager,model_edu_payroll_period,group_edu_manager,1,1,1,1
 access_edu_payroll_line_manager,edu.payroll.line manager,model_edu_payroll_line,group_edu_manager,1,1,1,1
+access_edu_payroll_report_preview_manager,edu.payroll.report.preview manager,model_edu_payroll_report_preview,group_edu_manager,1,0,1,0
 access_edu_other_expense_manager,edu.other.expense manager,model_edu_other_expense,group_edu_manager,1,1,1,1
 access_edu_week_alert_staff,edu.week.alert staff,model_edu_week_alert,group_edu_staff,1,1,0,0
 access_edu_week_alert_manager,edu.week.alert manager,model_edu_week_alert,group_edu_manager,1,1,1,1
@@ -31,3 +32,5 @@ access_edu_clone_week_wizard_staff,edu.clone.week.wizard staff,model_edu_clone_w
 access_session_recording_part_staff,session.recording.part staff,model_edu_session_recording_part,group_edu_staff,1,1,1,1
 access_tuition_tracker_staff,tuition.tracker staff,model_edu_tuition_tracker,group_edu_staff,1,1,1,1
 access_tuition_tracker_line_staff,tuition.tracker.line staff,model_edu_tuition_tracker_line,group_edu_staff,1,1,1,1
+access_payroll_stats_detail_manager,payroll.stats.detail manager,model_edu_payroll_stats_detail,group_edu_manager,1,1,1,1
+access_payroll_stats_bucket_manager,payroll.stats.bucket manager,model_edu_payroll_stats_bucket,group_edu_manager,1,1,1,1

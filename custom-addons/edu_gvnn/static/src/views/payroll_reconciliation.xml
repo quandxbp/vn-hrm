@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="edu_gvnn.PayrollReconciliation">
+        <Dropdown togglerClass="'btn btn-secondary edu_payroll_reconciliation_toggle'" showCaret="true"
+                  menuClass="'edu_payroll_reconciliation_menu'">
+            <t t-set-slot="toggler">
+                <i class="fa fa-file-text-o me-1" aria-hidden="true"/>Đối soát
+            </t>
+            <ViewButton record="props.record" clickParams="{ type: 'object', name: 'action_preview_agency_report' }"
+                        className="'dropdown-item'" defaultRank="'btn-link'" icon="'fa-building-o'"
+                        string="'Agency'" attrs="{ role: 'menuitem' }"/>
+            <ViewButton record="props.record" clickParams="{ type: 'object', name: 'action_preview_direct_report' }"
+                        className="'dropdown-item'" defaultRank="'btn-link'" icon="'fa-user'"
+                        string="'GV trực tiếp'" attrs="{ role: 'menuitem' }"/>
+        </Dropdown>
+    </t>
+</templates>

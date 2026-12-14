@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+<t t-name="edu_gvnn.PayrollDashboard">
+<div class="o_tuition_dashboard o_payroll_dashboard">
+    <header class="td_header">
+        <div><div class="td_eyebrow">TÀI CHÍNH GIÁO VIÊN</div><h1>Thống kê lương giáo viên</h1><p t-if="state.data"><t t-esc="state.data.range_label"/> · Cập nhật <t t-esc="state.updated"/></p></div>
+        <div class="td_header_actions">
+            <button class="btn btn-light" t-on-click="openPeriod" t-att-disabled="!state.data || state.loading || state.opening"><i class="fa fa-calendar-check-o me-1"/> Kỳ lương</button>
+            <button class="btn btn-light" t-on-click="exportExcel" t-att-disabled="!state.data || state.loading || state.opening"><i class="fa fa-download me-1"/> Xuất Excel</button>
+            <button class="btn btn-primary" t-on-click="() => this.load()" t-att-disabled="state.loading || state.opening"><i t-att-class="state.loading ? 'fa fa-refresh fa-spin me-1' : 'fa fa-refresh me-1'"/> Cập nhật</button>
+        </div>
+    </header>
+    <div t-if="state.error" class="alert alert-warning mt-3" role="alert"><t t-esc="state.error"/> <span t-if="state.data">Đang hiển thị lần cập nhật trước.</span></div>
+    <div t-if="!state.data" class="td_empty"><t t-if="state.loading"><i class="fa fa-spinner fa-spin me-1"/>Đang tải thống kê…</t><t t-else="">Bấm Cập nhật để thử lại.</t></div>
+    <t t-else="">
+        <div class="pd_period">
+            <div class="pd_period_controls">
+                <button class="btn btn-light" aria-label="Tháng trước" t-att-disabled="state.loading || state.opening || (state.year === 1900 &amp;&amp; state.month === 1)" t-on-click="() => this.navigate(-1)"><i class="fa fa-angle-left"/></button>
+                <select class="form-select" aria-label="Tháng thống kê" t-on-change="changeMonth" t-att-disabled="state.loading || state.opening"><option t-foreach="months" t-as="month" t-key="month" t-att-value="month" t-att-selected="state.month === month">Tháng <t t-esc="month"/></option></select>
+                <input class="form-control" type="number" min="1900" max="2100" aria-label="Năm thống kê" t-att-value="state.year" t-on-change="changeYear" t-att-disabled="state.loading || state.opening"/>
+                <button class="btn btn-light" aria-label="Tháng sau" t-att-disabled="state.loading || state.opening || (state.year === 2100 &amp;&amp; state.month === 12)" t-on-click="() => this.navigate(1)"><i class="fa fa-angle-right"/></button>
+            </div>
+            <span t-att-class="'pd_period_status ' + (state.data.period_state === 'locked' ? 'locked' : '')"><i t-att-class="state.data.period_state === 'locked' ? 'fa fa-lock' : 'fa fa-calendar-o'"/><t t-esc="state.data.period_state === 'locked' ? 'Kỳ lương đã chốt' : state.data.period_state ? 'Kỳ lương đang mở' : 'Chưa lập kỳ lương'"/></span>
+        </div>
+        <div t-if="state.data.future" class="alert alert-info">Tháng này chưa đến kỳ; chưa ghi nhận lương phát sinh.</div>
+        <section class="td_kpis">
+            <div class="td_card pd_total"><span class="td_kpi_label">Lương phát sinh</span><strong t-esc="money(state.data.summary.amount)"/><small>Tháng <t t-esc="state.data.month_label"/> · theo các tiết tính lương</small></div>
+            <div class="td_card"><span class="td_kpi_label">Giờ tính lương</span><strong><t t-esc="hours(state.data.summary.hours)"/> <em>giờ GV</em></strong><small>Hệ số thực tế đã nhập cho giáo viên</small></div>
+            <div class="td_card"><span class="td_kpi_label">Buổi tính lương</span><strong><t t-esc="state.data.summary.count"/> <em>buổi</em></strong><small>Trên <t t-esc="state.data.summary.scheduled"/> buổi theo lịch đến mốc thống kê</small></div>
+            <div class="td_card"><span class="td_kpi_label">Giáo viên có phát sinh</span><strong><t t-esc="state.data.summary.teachers"/> <em>giáo viên</em></strong><small>Giáo viên có giờ được tính lương</small></div>
+        </section>
+        <button t-if="state.data.summary.missing_rate" class="pd_warning" t-on-click="missingRate" t-att-disabled="state.loading || state.opening"><i class="fa fa-exclamation-triangle"/><span><strong t-esc="state.data.summary.missing_rate"/> buổi tính lương chưa có đơn giá. Tổng tiền có thể chưa đầy đủ.</span><span>Xem buổi học <i class="fa fa-angle-right ms-1"/></span></button>
+        <section class="td_charts pd_charts">
+            <div class="td_panel pd_months"><div class="td_panel_heading"><h2>Lương phát sinh 6 tháng</h2><span>Toàn bộ giáo viên</span></div>
+                <div class="pd_month_bars"><button t-foreach="state.data.trend" t-as="item" t-key="item.label" class="pd_month_bar" t-att-title="item.label + ': ' + money(item.amount)" t-att-aria-label="'Xem tháng ' + item.label + ', ' + money(item.amount)" t-on-click="() => this.load(item.year, item.month)" t-att-disabled="state.loading || state.opening"><div class="pd_bar_track"><i t-att-class="item.month === state.month &amp;&amp; item.year === state.year ? 'selected' : ''" t-att-style="trendHeight(item.amount)"/></div><span t-esc="item.label"/></button></div>
+                <p class="pd_chart_note">Bấm cột để xem tháng tương ứng.</p>
+            </div>
+            <div class="td_panel"><div class="td_panel_heading"><h2>Phát sinh theo tuần</h2><span>Trong tháng <t t-esc="state.data.month_label"/></span></div>
+                <div class="pd_week_rows"><div t-foreach="state.data.weekly" t-as="week" t-key="week.label + week.date_from" class="pd_week"><div><span><t t-esc="week.label"/><small t-esc="week.range"/></span><strong t-esc="money(week.amount)"/></div><div class="pd_week_track"><i t-att-style="weekWidth(week.amount)"/></div></div></div>
+                <div t-if="!state.data.weekly.length" class="td_empty">Chưa có buổi học trong tháng này.</div>
+            </div>
+        </section>
+        <section class="td_panel td_students">
+            <div class="td_panel_heading"><div><h2>Lương theo giáo viên</h2><p>Tiền nội bộ theo các tiết học · không gồm đối soát Agency</p></div><div class="td_search"><i class="fa fa-search"/><input class="form-control" placeholder="Tìm tên giáo viên…" aria-label="Tìm giáo viên" t-model="state.search"/></div></div>
+            <div class="td_filters"><button t-foreach="[{key:'all',label:'Tất cả'},{key:'earned',label:'Có giờ tính lương'},{key:'missing',label:'Thiếu đơn giá'}]" t-as="filter" t-key="filter.key" t-att-class="'td_chip ' + (state.filter === filter.key ? 'active' : '')" t-on-click="() => state.filter = filter.key" t-esc="filter.label"/></div>
+            <div class="td_table_scroll"><table><thead><tr><th>Giáo viên</th><th class="td_money">Buổi tính lương</th><th class="td_money">Giờ tính lương</th><th class="td_money">Tiền phát sinh</th><th/></tr></thead><tbody>
+                <tr t-foreach="rows" t-as="row" t-key="row.id"><td><strong t-esc="row.name"/><small t-if="row.missing_rate" class="text-warning"><i class="fa fa-exclamation-circle me-1"/><t t-esc="row.missing_rate"/> buổi thiếu đơn giá</small></td><td class="td_money"><t t-esc="row.count"/><small>trên <t t-esc="row.scheduled"/> buổi theo lịch</small></td><td class="td_money" t-esc="hours(row.hours)"/><td class="td_money td_balance" t-esc="money(row.amount)"/><td><button class="btn btn-sm btn-light" t-on-click="() => this.details(row.id)" t-att-disabled="state.loading || state.opening"><i class="fa fa-list-alt me-1"/>Chi tiết</button></td></tr>
+                <tr t-if="!rows.length"><td colspan="5" class="td_empty">Không có giáo viên phù hợp trong kỳ này.</td></tr>
+            </tbody><tfoot><tr><th colspan="3">Tổng tháng · toàn bộ giáo viên</th><th class="td_money" t-esc="money(state.data.summary.amount)"/><th/></tr></tfoot></table></div>
+            <p class="pd_chart_note"><t t-esc="rows.length"/> giáo viên đang hiển thị. Các ô tổng quan và biểu đồ luôn tính toàn bộ tháng.</p>
+        </section>
+        <p class="td_footnote"><i class="fa fa-info-circle me-1"/> Số liệu lấy trực tiếp từ buổi học đến mốc thống kê, theo đơn giá/hệ số đã lưu; gồm Speaking Test và buổi vẫn trả lương khi học viên nghỉ. Chưa dạy không cộng lương. Không tự tính/chốt lại kỳ lương. “Đã chốt” chưa đồng nghĩa “Đã thanh toán”. Buổi tính lương gần nhất: <t t-esc="state.data.latest_lesson || 'Chưa có'"/>.</p>
+    </t>
+</div>
+</t>
+</templates>

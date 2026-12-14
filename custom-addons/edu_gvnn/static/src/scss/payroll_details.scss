@@ -1,0 +1,373 @@
+.edu_payroll_period_form {
+    .edu_payroll_period_action.btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 36px;
+        padding-inline: 12px;
+        border-radius: 7px;
+        font-weight: 600;
+        white-space: nowrap;
+
+        .fa { font-size: 13px; }
+    }
+
+    .edu_payroll_period_heading {
+        display: flex; align-items: center; gap: 14px; margin-bottom: 24px;
+        h1 { margin: 4px 0; font-size: 26px; line-height: 1.25; font-weight: 600; }
+        p { margin: 0; font-size: 13px; color: $o-gray-600; }
+        .o_field_widget { margin-bottom: 0; }
+    }
+    .edu_payroll_period_icon {
+        display: flex; align-items: center; justify-content: center; flex: 0 0 48px;
+        height: 48px; border-radius: 12px; background: rgba($o-brand-primary, .08);
+        color: $o-brand-primary; font-size: 22px;
+    }
+    .edu_payroll_period_eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: $o-gray-600; }
+    .edu_payroll_period_overview { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr; gap: 16px; margin-bottom: 24px; }
+    .edu_payroll_period_card {
+        padding: 20px; border: 1px solid $o-gray-200; border-radius: 12px;
+        background: $o-view-background-color; min-width: 0;
+        .o_field_widget { margin-bottom: 0; }
+    }
+    .edu_payroll_card_label { display: block; font-size: 12px; font-weight: 500; color: $o-gray-600; margin-bottom: 12px; }
+    .edu_payroll_card_value {
+        display: flex; align-items: baseline; gap: 6px; margin: 2px 0 8px;
+        font-size: 26px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere;
+        .o_field_widget { min-width: 0; }
+    }
+    .edu_payroll_currency { font-size: 16px; }
+    .edu_payroll_card_hint { font-size: 11px; color: $o-gray-600; }
+    .edu_payroll_amount_card {
+        border-color: rgba($o-brand-primary, .2); background: rgba($o-brand-primary, .04);
+        .edu_payroll_card_value { color: $o-brand-primary; }
+    }
+    .edu_payroll_date_card .o_group { margin: 0; }
+    .edu_payroll_locked_info {
+        display: flex; flex-wrap: wrap; gap: 6px 9px; align-items: center;
+        padding: 12px 16px; margin-bottom: 24px; border-radius: 8px;
+        background: $o-gray-100; font-size: 12px; color: $o-gray-600;
+        .o_field_widget { margin: 0; width: auto; font-weight: 500; color: $o-gray-800; }
+    }
+    .edu_payroll_teacher_section {
+        h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+        h2 i { color: $o-brand-primary; font-size: 14px; }
+        p { color: $o-gray-600; font-size: 12px; margin-bottom: 16px; }
+    }
+    .o_list_renderer { border: 1px solid $o-gray-200; border-radius: 10px; overflow-x: auto; }
+    .o_list_table {
+        margin-bottom: 0;
+        th, td { padding-top: 12px; padding-bottom: 12px; vertical-align: middle; }
+        thead th { background: $o-gray-100; }
+        tfoot td { font-weight: 600; background: rgba($o-brand-primary, .04); }
+    }
+    .edu_payroll_detail_button {
+        display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+        border-radius: 6px; font-size: 12px; white-space: nowrap;
+    }
+}
+@media (max-width: 991px) {
+    .edu_payroll_period_form .edu_payroll_period_overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .edu_payroll_period_form .edu_payroll_date_card { grid-column: 1 / -1; }
+}
+@media (max-width: 575px) {
+    .edu_payroll_period_form {
+        .edu_payroll_period_overview { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+        .edu_payroll_period_card { padding: 16px; }
+        .edu_payroll_period_heading h1 { font-size: 22px; }
+        .edu_payroll_period_heading p { font-size: 12px; }
+        .edu_payroll_card_value { font-size: 24px; }
+    }
+}
+
+// Scope both the dialog width and its contents to teaching details only.
+.modal-dialog:has(.edu_payroll_detail_form) {
+    width: calc(100vw - 48px);
+    max-width: 1480px;
+    .modal-content { border-radius: 14px; overflow: hidden; }
+    .modal-header { padding: 14px 24px; }
+    .modal-footer { padding: 10px 24px; }
+}
+
+.edu_payroll_detail_form {
+    .o_form_sheet_bg { background: $o-view-background-color; }
+    .o_form_sheet {
+        width: 100%; max-width: none; margin: 0; padding: 24px;
+        border: 0; box-shadow: none; min-width: 0;
+    }
+    .edu_payroll_heading {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 16px; margin-bottom: 20px;
+        h1 { margin: 4px 0 0; font-size: 24px; font-weight: 600; line-height: 1.3; }
+        .o_field_widget { margin-bottom: 0; }
+    }
+    .edu_payroll_heading_identity { min-width: 0; }
+    .edu_payroll_eyebrow { font-size: 11px; letter-spacing: .08em; font-weight: 600; color: $o-gray-600; }
+    .edu_payroll_period {
+        display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+        padding: 8px 12px; background: $o-gray-100; border-radius: 8px;
+        color: $o-gray-700; font-weight: 500;
+        i { color: $o-brand-primary; }
+    }
+    .edu_payroll_month_summary, .o_field_html { width: 100%; }
+    .edu_payroll_metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .edu_payroll_metric {
+        padding: 16px 18px; border: 1px solid $o-gray-200; border-radius: 10px;
+        background: $o-view-background-color; min-width: 0;
+        span { display: block; color: $o-gray-600; font-size: 12px; margin-bottom: 6px; }
+        strong { display: block; font-size: 24px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+    }
+    .edu_payroll_metric_total {
+        background: rgba($o-brand-primary, .06); border-color: rgba($o-brand-primary, .2);
+        strong { color: $o-brand-primary; }
+    }
+    .edu_payroll_note {
+        display: flex; gap: 7px; align-items: baseline; margin: 12px 0 22px;
+        color: $o-gray-600; font-size: 12px;
+    }
+    .o_notebook { margin-top: 0; }
+    .tab-content { padding-top: 16px; }
+    .o_field_x2many { width: 100%; }
+    .o_list_renderer { overflow-x: auto; }
+    .edu_payroll_student_filter {
+        display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px;
+        position: relative; width: 100%; min-width: 0; padding-block-end: 24px;
+        &:has(.o-autocomplete--dropdown-menu.show) { z-index: 4; }
+        .edu_payroll_student_search {
+            flex: 0 1 400px; width: 100%; min-width: 0; max-width: 100%;
+            label { display: block; margin: 0 0 6px; color: $o-gray-700; font-size: 12px; font-weight: 600; }
+        }
+        .edu_payroll_student_search_box {
+            display: grid; grid-template-columns: 18px minmax(0, 1fr) auto;
+            align-items: center; gap: 8px; position: relative; min-height: 42px;
+            padding-inline: 11px; border: 1px solid $o-gray-300; border-radius: 8px;
+            background: $o-view-background-color;
+            &.has-selection { border-color: rgba($o-brand-primary, .55); }
+            &:focus-within {
+                border-color: $o-brand-primary;
+                box-shadow: 0 0 0 3px rgba($o-brand-primary, .14);
+            }
+        }
+        .edu_payroll_search_icon { color: $o-gray-600; text-align: center; pointer-events: none; }
+        .edu_payroll_student_autocomplete { position: static; width: 100%; min-width: 0; }
+        .edu_payroll_student_autocomplete .o-autocomplete--input {
+            display: block; width: 100%; min-width: 0; min-height: 40px;
+            margin: 0; padding: 8px 0; border: 0;
+            color: $o-gray-800; background: transparent; text-overflow: ellipsis;
+            &::placeholder { color: $o-gray-600; opacity: 1; }
+            &:focus { outline: 0; box-shadow: none; }
+        }
+        .edu_payroll_search_clear {
+            display: grid; place-items: center; width: 28px; height: 28px;
+            padding: 0; border: 0; border-radius: 6px;
+            color: $o-gray-600; background: transparent;
+            &:hover { color: $o-brand-primary; background: rgba($o-brand-primary, .1); }
+        }
+        .o-autocomplete--dropdown-menu {
+            width: auto; min-width: 0;
+            max-height: unquote("min(270px, 42vh)"); overflow-y: auto;
+            margin: 0; padding: 4px; border: 1px solid $o-gray-300; border-radius: 9px;
+            background: $o-view-background-color; box-shadow: 0 8px 24px rgba($o-gray-900, .12);
+        }
+        .dropdown-item {
+            padding: 7px 8px; border-radius: 6px; white-space: normal; overflow-wrap: anywhere;
+            &:hover, &.ui-state-active { background: rgba($o-brand-primary, .10); }
+        }
+        .edu_payroll_search_option { display: flex; align-items: center; gap: 9px; }
+        .edu_payroll_search_avatar {
+            display: grid; place-items: center; flex: 0 0 30px; height: 30px;
+            border-radius: 8px; background: rgba($o-brand-primary, .10); color: $o-brand-primary;
+        }
+        .edu_payroll_search_names {
+            display: grid; min-width: 0; line-height: 1.45;
+            strong { color: $o-gray-800; font-size: 13px; font-weight: 600; }
+            small { color: $o-gray-600; font-size: 11px; }
+        }
+        .edu_payroll_search_empty { color: $o-gray-600; font-size: 12px; }
+        .edu_payroll_filter_result {
+            align-self: flex-end; margin-bottom: 5px; padding: 5px 9px;
+            border-radius: 20px; color: $o-brand-primary; background: rgba($o-brand-primary, .09);
+        }
+        [role="status"], [role="alert"] { font-size: 12px; }
+    }
+    .o_list_table {
+        th, td { padding-top: 11px; padding-bottom: 11px; vertical-align: middle; }
+    }
+    .edu_payroll_week { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+    .edu_payroll_week_label {
+        display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px;
+        border-radius: 6px; color: $o-brand-primary; background: rgba($o-brand-primary, .08);
+        font-size: 12px; line-height: 1.3; font-weight: 600; white-space: nowrap;
+        i { font-size: 11px; opacity: .8; }
+    }
+    @each $index, $tone in (0: #325db2, 1: #087860, 2: #7446ad, 3: #956018, 4: #a2436d, 5: #147185) {
+        .edu_payroll_week_label[data-week-color="#{$index}"] {
+            color: mix($o-gray-800, $tone, 25%);
+            background: mix($tone, $o-view-background-color, 13%);
+        }
+    }
+    .edu_payroll_week_dates { color: $o-gray-600; font-size: 11px; line-height: 1.4; white-space: nowrap; }
+    td[name="week_id"] { width: 170px; }
+    td[name="student_badge_data"] { min-width: 260px; white-space: normal; }
+    .edu_payroll_students { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+    .edu_payroll_student {
+        display: flex; align-items: center; gap: 9px; padding: 7px 10px;
+        border: 1px solid $o-gray-200; border-radius: 8px; background: $o-view-background-color;
+        min-width: 0;
+    }
+    .edu_payroll_student_avatar {
+        display: inline-flex; align-items: center; justify-content: center; flex: 0 0 30px;
+        height: 30px; border-radius: 50%; background: $o-gray-100; color: $o-gray-600; font-size: 13px;
+    }
+    .edu_payroll_student_names { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+    .edu_payroll_student_primary { font-size: 12px; font-weight: 600; line-height: 1.4; color: $o-gray-800; white-space: normal; overflow-wrap: anywhere; }
+    .edu_payroll_student_secondary { font-size: 10px; line-height: 1.4; color: $o-gray-600; white-space: normal; overflow-wrap: anywhere; }
+    .edu_payroll_attendance_status {
+        display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+        padding: 3px 7px; border-radius: 5px; background: rgba($o-success, .09); color: darken($o-success, 12%);
+        font-size: 10px; font-weight: 500; line-height: 1.4; white-space: nowrap;
+        i { font-size: 9px; }
+    }
+    .edu_payroll_student_absent {
+        background: rgba($o-danger, .025); border-color: rgba($o-danger, .15);
+        .edu_payroll_student_avatar { color: $o-danger; background: rgba($o-danger, .07); }
+        .edu_payroll_attendance_status { color: $o-danger; background: rgba($o-danger, .08); }
+    }
+    .edu_payroll_students_empty { color: $o-gray-600; font-size: 12px; }
+    .edu_payroll_video_links {
+        display: grid;
+        gap: 3px;
+        min-width: 88px;
+        font-size: 12px;
+
+        .edu_payroll_video_source {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        a, summary { color: $o-brand-primary; }
+        summary { cursor: pointer; }
+        summary::-webkit-details-marker { display: none; }
+        a:hover, summary:hover { text-decoration: underline; }
+        .edu_payroll_video_parts {
+            display: grid;
+            gap: 3px;
+            padding-inline-start: 17px;
+        }
+    }
+    .edu_payroll_summary_table {
+        border: 1px solid $o-gray-200; border-radius: 10px;
+        table { margin-bottom: 0; min-width: 620px; }
+        th, td { padding: 12px 16px; border-color: $o-gray-200; vertical-align: middle; }
+        thead th { background: $o-gray-100; font-size: 12px; color: $o-gray-600; font-weight: 600; }
+        th:first-child { width: 40%; }
+        th:not(:first-child), td { text-align: right; white-space: nowrap; }
+        tbody th { font-weight: 500; }
+        tbody tr:last-child > * { border-bottom: 0; }
+        tfoot > tr > * { background: rgba($o-brand-primary, .05); border-top: 2px solid $o-gray-200; }
+    }
+}
+
+@media (max-width: 991px) {
+    .edu_payroll_detail_form {
+        .edu_payroll_metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .o_form_sheet { padding: 18px; }
+    }
+}
+@media (max-width: 575px) {
+    .modal-dialog:has(.edu_payroll_detail_form) {
+        width: 100%; max-width: none; margin: 0;
+        .modal-content { border-radius: 0; }
+        .modal-header, .modal-footer { padding-left: 14px; padding-right: 14px; }
+    }
+    .edu_payroll_detail_form {
+        .o_form_sheet { padding: 14px; }
+        .edu_payroll_heading { align-items: flex-start; flex-direction: column; gap: 10px; }
+        .edu_payroll_heading h1 { font-size: 21px; }
+        .edu_payroll_metric { padding: 12px; }
+        .edu_payroll_metric strong { font-size: 20px; }
+        .edu_payroll_student_filter .edu_payroll_student_search { flex-basis: 100%; }
+        .edu_payroll_metrics { gap: 8px; }
+        .o_notebook_headers { overflow-x: auto; }
+        .nav-tabs { flex-wrap: nowrap; white-space: nowrap; }
+    }
+}
+.modal-dialog:has(.edu_payroll_report_preview) {
+    max-width: unquote('min(1220px, calc(100vw - 24px))');
+
+    .modal-body { padding: 0; }
+    .edu_payroll_report_preview .o_form_renderer { padding: 0; }
+
+    .edu_payroll_document {
+        padding: 18px clamp(12px, 2vw, 26px);
+        font-size: 13px;
+    }
+
+    .edu_payroll_document_header {
+        padding: 16px 20px;
+        margin-bottom: 20px;
+        border: 1px solid mix($o-brand-primary, $o-gray-200, 18%);
+        border-radius: 13px;
+        background: mix($o-brand-primary, $o-view-background-color, 7%);
+
+        h2 { margin: 0 0 5px; font-size: 20px; font-weight: 700; color: $o-gray-900; }
+        p { margin: 0; color: $o-gray-700; }
+    }
+
+    .edu_payroll_document_section {
+        margin: 0 0 9px;
+        color: $o-gray-900;
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    .edu_payroll_document .table-responsive {
+        border: 1px solid $o-gray-200;
+        border-radius: 10px;
+        margin-bottom: 20px;
+    }
+
+    .edu_payroll_document_table {
+        margin: 0;
+        min-width: 480px;
+
+        th, td { padding: 7px 10px; vertical-align: middle; }
+        thead th, tfoot th { background: $o-gray-100; }
+        tbody tr:nth-child(even) { background: mix($o-gray-100, $o-view-background-color, 48%); }
+        tfoot th { border-bottom: 0; }
+        .text-end { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    }
+
+    .edu_payroll_document_students {
+        min-width: 160px;
+        width: 28%;
+        overflow-wrap: anywhere;
+    }
+
+    .edu_payroll_document_details {
+        .o_field_edu_session_time_range { min-width: 108px; }
+        .edu_time_range { flex-direction: column; align-items: flex-start; gap: 3px; }
+        .edu_time_range_picker { padding-block: 0; }
+        .edu_payroll_document_hours, .edu_payroll_document_amount { font-weight: 600; }
+        .edu_payroll_document_type {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: $o-gray-100;
+            white-space: nowrap;
+        }
+    }
+
+    .edu_payroll_document_speaking {
+        display: inline-block;
+        padding: 2px 6px;
+        border: 1px solid mix($o-brand-primary, $o-view-background-color, 30%);
+        border-radius: 4px;
+        color: $o-brand-primary;
+        background: mix($o-brand-primary, $o-view-background-color, 9%);
+        font-size: 10px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+}

@@ -61,6 +61,43 @@ class EduPayrollPeriod(models.Model):
             domain.append(('teacher_id', '=', teacher.id))
         return self.env['edu.session'].sudo().search(domain, order='date, time_start, id')
 
+    def _payroll_report_data(self, kind):
+        self.ensure_one()
+        agency = kind == 'agency'
+        lines = self.line_ids.filtered(lambda line: line.teacher_type == kind and (
+            line.session_count or (agency and (line.agency_hours or line.agency_amount))))
+        return {
+            'title': 'Bảng đối soát Agency' if agency else 'Bảng đối soát GV trực tiếp',
+            'with_agency': agency,
+            'lines': lines,
+            'subtitle': ', '.join(lines.mapped('agency_id.name')) if agency else '',
+        }
+
+    @staticmethod
+    def _payroll_report_time(hour):
+        hours, minutes = divmod(round(hour * 60) % 1440, 60)
+        return '%02d:%02d' % (hours, minutes)
+
+    def _open_payroll_report_preview(self, kind):
+        self.ensure_one()
+        self.check_access_rights('read')
+        self.check_access_rule('read')
+        wizard = self.env['edu.payroll.report.preview'].create({'period_id': self.id, 'kind': kind})
+        return {
+            'type': 'ir.actions.act_window',
+            'name': self._payroll_report_data(kind)['title'],
+            'res_model': wizard._name,
+            'res_id': wizard.id,
+            'views': [(self.env.ref('edu_gvnn.view_payroll_report_preview_form').id, 'form')],
+            'target': 'new',
+        }
+
+    def action_preview_agency_report(self):
+        return self._open_payroll_report_preview('agency')
+
+    def action_preview_direct_report(self):
+        return self._open_payroll_report_preview('direct')
+
     def action_compute(self):
         for period in self:
             if period.state == 'locked':

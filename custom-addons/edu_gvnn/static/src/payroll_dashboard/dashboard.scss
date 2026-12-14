@@ -1,0 +1,19 @@
+.o_payroll_dashboard {
+    .pd_period { display: flex; justify-content: space-between; gap: 14px; align-items: center; margin: 24px 0 18px; }
+    .pd_period_controls { display: flex; align-items: center; gap: 7px; .form-select { width: 130px; } input { width: 95px; } }
+    .pd_period_status { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: $o-gray-600; padding: 7px 11px; background: $o-gray-100; border-radius: 8px; &.locked { color: mix($o-success, $o-gray-900, 65%); background: mix($o-success, $o-view-background-color, 9%); } }
+    .pd_total { border-top: 3px solid $o-brand-primary; }
+    .pd_warning { display: flex; align-items: center; gap: 10px; width: 100%; margin: 16px 0; text-align: left; padding: 12px 16px; border: 1px solid rgba($o-warning, .3); border-radius: 9px; color: mix($o-warning, $o-gray-900, 55%); background: mix($o-warning, $o-view-background-color, 8%); font-size: 12px; > span:first-of-type { flex: 1; } }
+    .pd_charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pd_month_bars { height: 190px; display: flex; gap: 10px; margin: 27px 0 10px; }
+    .pd_month_bar { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; border: 0; background: transparent; padding: 0; span { font-size: 10px; color: $o-gray-600; margin-top: 8px; white-space: nowrap; } }
+    .pd_bar_track { flex: 1; display: flex; justify-content: center; align-items: flex-end; border-bottom: 1px solid $o-gray-200; i { width: 65%; max-width: 42px; background: rgba($o-brand-primary, .25); border-radius: 5px 5px 0 0; &.selected { background: $o-brand-primary; } } }
+    .pd_chart_note { color: $o-gray-600; font-size: 11px; margin: 15px 0 0; }
+    .pd_week_rows { display: flex; flex-direction: column; gap: 18px; margin-top: 24px; }
+    .pd_week > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; font-size: 12px; small { color: $o-gray-600; font-size: 10px; margin-left: 8px; } strong { white-space: nowrap; } }
+    .pd_week_track { height: 7px; border-radius: 4px; background: $o-gray-100; overflow: hidden; i { display: block; height: 100%; background: rgba($o-brand-primary, .65); border-radius: inherit; } }
+    table { min-width: 620px; tfoot th { background: $o-gray-100; } }
+    button:focus-visible { outline: 2px solid rgba($o-brand-primary, .5); outline-offset: 3px; }
+    @media (max-width: 800px) { .pd_charts { grid-template-columns: 1fr; } }
+    @media (max-width: 576px) { .pd_period { align-items: flex-start; flex-direction: column; } .pd_period_controls { width: 100%; .form-select { flex: 1; width: 0; } input { width: 85px; } } .pd_warning { flex-wrap: wrap; } .pd_month_bars { gap: 5px; height: 155px; } .pd_month_bar span { font-size: 9px; } }
+}

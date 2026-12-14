@@ -1,0 +1,50 @@
+<odoo>
+    <record id="action_edu_payroll_dashboard" model="ir.actions.client">
+        <field name="name">Thống kê lương giáo viên</field>
+        <field name="tag">edu_gvnn.payroll_dashboard</field>
+    </record>
+    <record id="view_payroll_stats_detail" model="ir.ui.view">
+        <field name="name">edu.payroll.stats.detail.form</field>
+        <field name="model">edu.payroll.stats.detail</field>
+        <field name="arch" type="xml">
+            <form string="Chi tiết lương giáo viên" class="edu_form edu_payroll_detail_form" create="0" edit="0" delete="0">
+                <sheet>
+                    <field name="currency_id" invisible="1"/>
+                    <div class="edu_payroll_heading"><div class="edu_payroll_heading_identity"><span class="edu_payroll_eyebrow">CHI TIẾT LƯƠNG PHÁT SINH</span><h1><field name="teacher_id" options="{'no_open': True}"/></h1></div></div>
+                    <group><group><field name="date_from"/><field name="date_to"/></group><group><field name="scheduled"/><field name="count"/><field name="hours"/><field name="amount"/></group></group>
+                    <p class="edu_payroll_note">Chỉ xem dữ liệu hiện có, không thay đổi kỳ lương. Buổi nghỉ/vắng không cộng lương, trừ buổi chọn Vẫn trả lương GV.</p>
+                    <notebook class="edu_payroll_detail_tabs">
+                        <page string="Các tiết dạy">
+                            <field name="session_ids" readonly="1" nolabel="1">
+                                <tree class="edu_list" create="0" edit="0" delete="0" default_order="date,time_start,id">
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="paid" column_invisible="1"/>
+                                    <field name="week_locked" column_invisible="1"/>
+                                    <field name="week_id" widget="edu_payroll_week"/>
+                                    <field name="date"/>
+                                    <field name="time_start" widget="edu_session_time_range" string="Thời gian" readonly="1"/>
+                                    <field name="time_end" column_invisible="1"/>
+                                    <field name="student_badge_data" widget="edu_payroll_attendance" string="Học viên / điểm danh"/>
+                                    <field name="state" widget="badge"/>
+                                    <field name="pay_teacher_when_absent"/>
+                                    <field name="paid_hours" string="Giờ tính lương" sum="Tổng"/>
+                                    <field name="teacher_rate_type"/>
+                                    <field name="teacher_rate"/>
+                                    <field name="teacher_amount" sum="Tổng"/>
+                                    <button name="get_formview_action" type="object" icon="fa-external-link" string="Chi tiết" class="btn-link"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Tổng theo ngày">
+                            <field name="day_ids" readonly="1" nolabel="1"><tree create="0" edit="0" delete="0"><field name="currency_id" column_invisible="1"/><field name="date_from" string="Ngày"/><field name="scheduled" sum="Tổng"/><field name="count" sum="Tổng"/><field name="hours" sum="Tổng"/><field name="amount" sum="Tổng"/></tree></field>
+                        </page>
+                        <page string="Tổng theo tuần">
+                            <field name="week_ids" readonly="1" nolabel="1"><tree create="0" edit="0" delete="0"><field name="currency_id" column_invisible="1"/><field name="label" string="Tuần"/><field name="date_from"/><field name="date_to"/><field name="scheduled" sum="Tổng"/><field name="count" sum="Tổng"/><field name="hours" sum="Tổng"/><field name="amount" sum="Tổng"/></tree></field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <footer><button string="Đóng" special="cancel" class="btn-primary"/></footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -1,10 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="view_edu_payroll_line_form" model="ir.ui.view">
+        <field name="name">edu.payroll.line.teaching.form</field>
+        <field name="model">edu.payroll.line</field>
+        <field name="arch" type="xml">
+            <form class="edu_form edu_payroll_detail_form" create="0" delete="0">
+                <sheet>
+                    <div class="edu_payroll_heading">
+                        <div class="edu_payroll_heading_identity">
+                            <span class="edu_payroll_eyebrow">THỐNG KÊ GIẢNG DẠY</span>
+                            <h1><field name="teacher_id" readonly="1" options="{'no_open': True}"/></h1>
+                        </div>
+                        <div class="edu_payroll_period"><i class="fa fa-calendar" aria-hidden="true"/>
+                            <field name="period_id" readonly="1" options="{'no_open': True}"/>
+                        </div>
+                    </div>
+                    <field name="month_summary" readonly="1" nolabel="1" class="edu_payroll_month_summary"/>
+                    <p class="edu_payroll_note"><i class="fa fa-info-circle" aria-hidden="true"/>
+                        Buổi nghỉ/vắng không cộng lương, trừ buổi chọn Vẫn trả lương GV. Tổng tuần chỉ tính các ngày trong tháng này.
+                    </p>
+                    <notebook class="edu_payroll_detail_tabs">
+                        <page string="Các tiết dạy" name="teaching_sessions">
+                            <field name="session_ids" widget="edu_payroll_sessions" readonly="1" nolabel="1">
+                                <tree class="edu_list" create="0" delete="0" default_order="date,time_start,id">
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="week_id" widget="edu_payroll_week" options="{'no_open': True}"/>
+                                    <field name="date"/>
+                                    <field name="paid" column_invisible="1"/>
+                                    <field name="time_start" widget="edu_session_time_range" string="Thời gian"/>
+                                    <field name="time_end" column_invisible="1"/>
+                                    <field name="student_badge_data" widget="edu_payroll_attendance" string="Học viên / điểm danh"/>
+                                    <field name="state" widget="badge" decoration-success="state == 'done'"
+                                           decoration-warning="state == 'planned'" decoration-danger="state == 'cancel'"/>
+                                    <field name="payroll_video_links" widget="edu_payroll_video_links" readonly="1"/>
+                                    <field name="pay_teacher_when_absent" optional="show"/>
+                                    <field name="teacher_hours" string="Giờ GV nhập" optional="hide"/>
+                                    <field name="paid_hours" string="Giờ tính lương" sum="Tổng"/>
+                                    <field name="teacher_rate_type" string="Loại lớp"/>
+                                    <field name="teacher_rate" string="Đơn giá / 1,0"/>
+                                    <field name="teacher_amount" string="Thành tiền" sum="Tổng"/>
+                                    <button name="get_formview_action" type="object" help="Xem chi tiết buổi học"
+                                            icon="fa-external-link" class="btn-link"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Tổng theo ngày" name="daily_totals">
+                            <field name="daily_summary" readonly="1" nolabel="1"/>
+                        </page>
+                        <page string="Tổng theo tuần" name="weekly_totals">
+                            <field name="weekly_summary" readonly="1" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
     <record id="view_edu_payroll_period_tree" model="ir.ui.view">
         <field name="name">edu.payroll.period.tree</field>
         <field name="model">edu.payroll.period</field>
         <field name="arch" type="xml">
             <tree class="edu_list">
+                <field name="currency_id" column_invisible="1"/>
                 <field name="name"/>
                 <field name="date_from"/>
                 <field name="date_to"/>
@@ -19,52 +75,80 @@
         <field name="name">edu.payroll.period.form</field>
         <field name="model">edu.payroll.period</field>
         <field name="arch" type="xml">
-            <form class="edu_form">
+            <form class="edu_form edu_payroll_period_form">
+                <field name="currency_id" invisible="1"/>
                 <header>
-                    <button name="action_compute" type="object" string="Tính lương"
+                    <button name="action_compute" type="object" string="Tính lương" icon="fa-calculator"
+                            class="btn-outline-primary edu_payroll_period_action"
                             invisible="state != 'open' or not id"/>
-                    <button name="action_lock" type="object" string="Chốt lương" class="btn-primary"
+                    <button name="action_lock" type="object" string="Chốt lương" icon="fa-lock"
+                            class="btn-primary edu_payroll_period_action"
                             invisible="state != 'open' or not id"
                             confirm="Sau khi chốt, các buổi học trong tháng sẽ bị khoá không cho sửa. Tiếp tục?"/>
                     <button name="action_unlock" type="object" string="Mở khoá" groups="base.group_system"
                             invisible="state != 'locked'"
                             confirm="Mở khoá cho phép sửa lại các buổi học trong tháng. Tiếp tục?"/>
-                    <button name="%(action_report_edu_payroll_agency)d" type="action"
-                            string="In bảng đối soát Agency" invisible="not id"/>
-                    <button name="%(action_report_edu_payroll_direct)d" type="action"
-                            string="In bảng lương GV trực tiếp" invisible="not id"/>
                     <field name="state" widget="statusbar" statusbar_visible="open,locked"/>
                 </header>
                 <sheet>
-                    <div class="oe_title"><h1><field name="name"/></h1></div>
-                    <group>
-                        <group>
-                            <field name="date_from" readonly="state == 'locked'"/>
-                            <field name="date_to"/>
-                        </group>
-                        <group>
-                            <field name="total_hours"/>
-                            <field name="total_amount" class="edu_metric"/>
-                            <field name="locked_by"/>
-                            <field name="locked_date"/>
-                        </group>
-                    </group>
-                    <field name="line_ids">
-                        <tree class="edu_list" editable="bottom" create="0" delete="0"
+                    <div class="edu_payroll_period_heading flex-wrap">
+                        <span class="edu_payroll_period_icon fa fa-calendar-check-o" aria-hidden="true"/>
+                        <div>
+                            <span class="edu_payroll_period_eyebrow">BẢNG LƯƠNG GIÁO VIÊN</span>
+                            <h1><field name="name"/></h1>
+                            <p>Tổng hợp giờ tính lương và chi tiết giảng dạy trong tháng.</p>
+                        </div>
+                        <widget name="edu_payroll_reconciliation" class="ms-md-auto" invisible="not id"/>
+                    </div>
+                    <div class="edu_payroll_period_overview">
+                        <div class="edu_payroll_period_card edu_payroll_date_card">
+                            <span class="edu_payroll_card_label">Kỳ tính lương</span>
+                            <group col="2">
+                                <field name="date_from" readonly="state == 'locked'"/>
+                                <field name="date_to"/>
+                            </group>
+                        </div>
+                        <div class="edu_payroll_period_card">
+                            <span class="edu_payroll_card_label">Tổng giờ tính lương</span>
+                            <div class="edu_payroll_card_value"><field name="total_hours" readonly="1"/></div>
+                            <span class="edu_payroll_card_hint">Cộng từ bảng theo giáo viên</span>
+                        </div>
+                        <div class="edu_payroll_period_card edu_payroll_amount_card">
+                            <span class="edu_payroll_card_label">Tổng lương trong tháng</span>
+                            <div class="edu_payroll_card_value"><field name="total_amount" readonly="1"/><span class="edu_payroll_currency">đ</span></div>
+                            <span class="edu_payroll_card_hint">Tổng lương từng buổi theo đơn giá giáo viên</span>
+                        </div>
+                    </div>
+                    <div class="edu_payroll_locked_info" invisible="state != 'locked'">
+                        <i class="fa fa-lock" aria-hidden="true"/>
+                        <span>Đã chốt bởi</span><field name="locked_by" readonly="1" options="{'no_open': True}"/>
+                        <span>lúc</span><field name="locked_date" readonly="1"/>
+                    </div>
+                    <div class="edu_payroll_teacher_section">
+                        <h2><i class="fa fa-users" aria-hidden="true"/>Chi tiết theo giáo viên</h2>
+                        <p>Bấm Chi tiết để xem các tiết dạy và tổng theo ngày, tuần, tháng.</p>
+                    </div>
+                    <field name="line_ids" readonly="1" context="{'form_view_ref': 'edu_gvnn.view_edu_payroll_line_form'}">
+                        <tree class="edu_list" create="0" delete="0"
                               decoration-danger="status in ('no_rate', 'agency_diff')"
                               decoration-warning="status == 'warning'" decoration-muted="status == 'no_session'">
-                            <field name="teacher_id" readonly="1"/>
-                            <field name="teacher_type" readonly="1"/>
+                                  <field name="currency_id" column_invisible="1"/>
+                            <field name="teacher_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="teacher_type" readonly="1" optional="hide"/>
                             <field name="session_count" readonly="1" sum="Tổng"/>
                             <field name="hours" readonly="1" sum="Tổng"/>
-                            <field name="rate_end_month" readonly="1"/>
                             <field name="amount" readonly="1" sum="Tổng"/>
                             <field name="warning_count" readonly="1"/>
-                            <field name="agency_hours"/>
-                            <field name="agency_amount"/>
-                            <field name="diff_hours" readonly="1"/>
-                            <field name="diff_amount" readonly="1"/>
-                            <field name="status" readonly="1"/>
+                            <field name="agency_hours" optional="hide"/>
+                            <field name="agency_amount" optional="hide"/>
+                            <field name="diff_hours" readonly="1" optional="hide"/>
+                            <field name="diff_amount" readonly="1" optional="hide"/>
+                            <field name="status" readonly="1" widget="badge"
+                                   decoration-success="status == 'ok'"
+                                   decoration-warning="status in ('warning', 'no_rate', 'agency_diff')"
+                                   decoration-muted="status == 'no_session'"/>
+                            <button name="action_view_teaching_details" type="object" string="Chi tiết"
+                                    icon="fa-list-alt" class="btn btn-outline-primary edu_payroll_detail_button"/>
                         </tree>
                     </field>
                 </sheet>

@@ -10,6 +10,7 @@ from . import test_menu_visibility
 from . import test_monetary_factors
 from . import test_time_range
 from . import test_billing_visibility
+from . import test_payroll_teaching_details
 from . import test_teacher_pricing
 from . import test_week_lock
 from . import test_week_overview
@@ -18,4 +19,6 @@ from . import test_billing_baseline
 from . import test_video_link_editor
 from . import test_tuition_confirmation
 from . import test_fee_warning
+from . import test_monetary_fields
 from . import test_tuition_tracker
+from . import test_payroll_dashboard
