@@ -109,6 +109,42 @@ class TestSessionReview(TransactionCase):
         self.assertFalse(self.session.ai_review_done)
         self.assertEqual(self.session.ai_review_id, newer)
 
+    def test_search_selected_review_matches_compute(self):
+        Session = self.env['edu.session']
+        empty = self.session.copy()
+        newer = self.review.copy({'state': 'failed'})
+        both = self.session | empty
+
+        def found(*leaf):
+            return Session.search([('id', 'in', both.ids), ('ai_review_id', *leaf)])
+
+        self.assertFalse(empty.ai_review_id)
+        self.assertEqual(found('=', newer.id), self.session)
+        self.review.state = 'done'
+        self.assertEqual(self.session.ai_review_id, self.review)
+        self.assertEqual(found('in', [self.review.id]), self.session)
+        self.assertFalse(found('=', newer.id))
+        self.assertEqual(found('!=', self.review.id), empty)
+        self.assertEqual(found('=', False), empty)
+        self.assertEqual(found('!=', False), self.session)
+        self.assertEqual(found('ilike', self.review.name), self.session)
+        self.assertEqual(Session.search([
+            ('id', 'in', both.ids), ('ai_review_id.state', '=', 'done')]), self.session)
+        self.assertEqual(found('not any', [('state', '=', 'done')]), empty)
+
+    def test_review_change_only_refreshes_its_own_session(self):
+        other = self.session.copy()
+        self.review.state = 'done'
+        self.env.flush_all()
+        dependents = self.review._modified_triggers(
+            self.env.registry.get_trigger_tree([self.review._fields['summary']]))
+        sessions = self.env['edu.session'].browse()
+        for _field, records, _created in dependents:
+            if records._name == 'edu.session':
+                sessions |= records
+        self.assertEqual(sessions, self.session)
+        self.assertNotIn(other, sessions)
+
     def test_v2_content_start_and_score_are_calculated(self):
         values = validate_report(report_v2(), {1: 120}, require_v2=True)
         self.assertEqual(values['teaching_started_at'], 'Phần 1 · 00:10')

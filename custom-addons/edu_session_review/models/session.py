@@ -3,6 +3,7 @@ import json
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.osv import expression
 from odoo.addons.edu_video.models.job import parse_drive_url
 from .report import clock
 
@@ -45,6 +46,7 @@ class SessionReviewLink(models.Model):
     ai_review_ids = fields.One2many('edu.session.review', 'session_id', 'Lịch sử nhận xét AI',
                                     groups='edu_gvnn.group_edu_manager')
     ai_review_id = fields.Many2one('edu.session.review', compute='_compute_ai_review', compute_sudo=True,
+                                   search='_search_ai_review',
                                    groups='edu_gvnn.group_edu_manager')
     ai_review_state = fields.Selection(related='ai_review_id.state', groups='edu_gvnn.group_edu_manager')
     ai_review_done = fields.Boolean('Đã có nhận xét', compute='_compute_ai_review_done', store=True,
@@ -172,6 +174,41 @@ class SessionReviewLink(models.Model):
         for session in self:
             reports = session.ai_review_ids.sorted('id', reverse=True)
             session.ai_review_id = reports.filtered(lambda review: review.state == 'done')[:1] or reports[:1]
+
+    @api.model
+    def _search_ai_review(self, operator, value):
+        """Find lessons by the report _compute_ai_review selects.
+
+        Odoo also calls this when a report changes, to find the lessons to refresh.
+        """
+        Review = self.env['edu.session.review']
+        negative = operator in ('!=', 'not in', 'not like', 'not ilike', 'not any')
+        if negative:
+            operator = expression.TERM_OPERATORS_NEGATION[operator]
+        with_empty = False
+        if operator == 'any' and isinstance(value, (list, tuple)):
+            review_ids = Review.search(value).ids
+        elif isinstance(value, str):
+            review_ids = Review.search([('name', operator, value)]).ids
+        else:
+            values = [value] if isinstance(value, int) or value is None else list(value)
+            review_ids = [review_id for review_id in values if review_id]
+            with_empty = len(review_ids) < len(values)
+        session_ids = []
+        if review_ids:
+            Review.flush_model(['session_id', 'state'])
+            self.env.cr.execute("""
+                SELECT session_id FROM (
+                    SELECT DISTINCT ON (session_id) session_id, id
+                      FROM edu_session_review
+                     WHERE session_id IN (SELECT session_id FROM edu_session_review WHERE id IN %s)
+                     ORDER BY session_id, (state = 'done') DESC, id DESC
+                ) selected WHERE id IN %s""", (tuple(review_ids), tuple(review_ids)))
+            session_ids = [row[0] for row in self.env.cr.fetchall()]
+        result = [('id', 'in', session_ids)]
+        if with_empty:
+            result = expression.OR([result, [('ai_review_ids', '=', False)]])
+        return ['!'] + expression.normalize_domain(result) if negative else result
 
     @api.depends('ai_review_ids', 'ai_review_ids.state')
     def _compute_ai_review_done(self):
