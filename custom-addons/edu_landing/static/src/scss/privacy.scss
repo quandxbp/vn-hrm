@@ -1,0 +1,33 @@
+.edu-privacy {
+    color: var(--edu-ink, #16304b);
+    .edu-privacy-hero { padding: 48px 0; background: $o-gray-100; border-bottom: 1px solid $o-gray-200;
+        h1 { font-size: clamp(30px, 4vw, 46px); font-weight: 650; margin: 10px 0 16px; }
+        p { line-height: 1.8; max-width: 720px; }
+    }
+    .edu-privacy-back { color: inherit; display: inline-block; margin-bottom: 30px; font-size: 13px; }
+    .edu-privacy-eyebrow { color: var(--edu-pri-text, #285da3); font-size: 11px; font-weight: 600; letter-spacing: 1.2px; }
+    .edu-privacy-date { display: inline-block; padding: 6px 12px; background: white; border-radius: 20px; font-size: 12px; }
+    .edu-privacy-body { padding: 44px 0 68px; }
+    .edu-privacy-grid { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px; }
+    .edu-privacy-nav { align-self: start; position: sticky; top: 110px; display: flex; flex-direction: column; gap: 11px; font-size: 12px;
+        strong { font-size: 14px; margin-bottom: 6px; }
+        a { color: $o-gray-700; line-height: 1.7; text-decoration: none; &:hover { color: var(--edu-pri-text, #285da3); text-decoration: underline; } }
+    }
+    .edu-privacy-content { min-width: 0; max-width: 850px; font-size: 15px; line-height: 1.9; overflow-wrap: anywhere;
+        > section { scroll-margin-top: 110px; margin-bottom: 35px; }
+        h2 { font-size: 21px; font-weight: 600; line-height: 1.5; margin-bottom: 16px; }
+        li { margin-bottom: 8px; }
+        a { color: var(--edu-pri-text, #285da3); text-decoration: underline; text-underline-offset: 3px; }
+    }
+    .edu-privacy-important { background: $o-gray-100; border-left: 3px solid var(--edu-pri-text, #285da3); padding: 20px 24px; border-radius: 0 10px 10px 0; margin: 22px 0; p { margin: 10px 0 0; } }
+    a:focus-visible { outline: 2px solid var(--edu-pri-text, #285da3); outline-offset: 4px; }
+    @media (max-width: 991.98px) { .edu-privacy-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; } .edu-privacy-nav { position: static; padding-bottom: 24px; border-bottom: 1px solid $o-gray-200; } }
+    @media (max-width: 575.98px) { .edu-privacy-hero { padding: 32px 0; } .edu-privacy-body { padding-top: 28px; } .edu-privacy-content { font-size: 14px; h2 { font-size: 19px; } } .edu-privacy-important { padding: 16px; } }
+}
+#footer.edu-footer .edu-footer-bottom .edu-footer-privacy {
+    flex-shrink: 0;
+    font-size: 12px;
+    line-height: 1.8;
+    text-underline-offset: 3px;
+    &:hover, &:focus-visible { text-decoration: underline; }
+}

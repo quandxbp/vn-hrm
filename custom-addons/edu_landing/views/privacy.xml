@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="privacy_policy" name="Chính sách bảo mật Kim Academy">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Chính sách bảo mật | Kim Academy</t>
+            <t t-set="meta_description">Cách Kim Academy sử dụng dữ liệu học tập, Google Drive, YouTube và Gemini; quyền kiểm soát và liên hệ về dữ liệu.</t>
+            <div id="wrap" class="oe_structure edu-landing edu-privacy">
+                <section class="edu-privacy-hero">
+                    <div class="container">
+                        <a href="/" class="edu-privacy-back"><i class="fa fa-angle-left me-2" aria-hidden="true"/>Trang chủ</a>
+                        <p class="edu-privacy-eyebrow">KIM ACADEMY · PRIVACY POLICY</p>
+                        <h1>Chính sách bảo mật</h1>
+                        <p>Cách chúng tôi sử dụng và bảo vệ thông tin khi đồng hành cùng người học.</p>
+                        <span class="edu-privacy-date">Cập nhật ngày 16/11/2026</span>
+                    </div>
+                </section>
+                <section class="edu-privacy-body">
+                    <div class="container">
+                        <div class="edu-privacy-grid">
+                            <aside class="edu-privacy-nav" aria-label="Mục lục chính sách">
+                                <strong>Nội dung</strong>
+                                <a href="#pham-vi">1. Phạm vi</a><a href="#du-lieu">2. Dữ liệu được xử lý</a>
+                                <a href="#muc-dich">3. Mục đích sử dụng</a><a href="#google">4. Drive và YouTube</a>
+                                <a href="#gemini">5. Nhận xét AI</a><a href="#luu-tru">6. Lưu trữ và bảo vệ</a>
+                                <a href="#quyen">7. Quyền kiểm soát dữ liệu</a><a href="#tre-em">8. Học viên chưa thành niên</a>
+                                <a href="#lien-he-du-lieu">9. Liên hệ</a>
+                            </aside>
+                            <article class="edu-privacy-content">
+                                <section id="pham-vi"><h2>1. Phạm vi và đơn vị phụ trách</h2>
+                                    <p>Chính sách này áp dụng cho website và ứng dụng Kim Academy tại kimacademy.uk, bao gồm dịch vụ tư vấn, quản lý học tập và các tính năng video hỗ trợ đào tạo.</p>
+                                    <p>Đầu mối tiếp nhận yêu cầu về dữ liệu: <a href="mailto:quandxbp@gmail.com">quandxbp@gmail.com</a>.</p>
+                                </section>
+                                <section id="du-lieu"><h2>2. Dữ liệu được xử lý</h2>
+                                    <ul><li>Thông tin liên hệ và nhu cầu học do bạn cung cấp, như họ tên, số điện thoại và email.</li>
+                                        <li>Thông tin học tập, giảng dạy và các giao dịch liên quan đến dịch vụ.</li>
+                                        <li>Video và thông tin đi kèm, có thể bao gồm hình ảnh, giọng nói, tên người tham gia và kết quả nhận xét buổi học.</li>
+                                        <li>Thông tin kết nối tài khoản, kênh video và dữ liệu kỹ thuật cần thiết để duy trì, bảo vệ dịch vụ.</li></ul>
+                                    <p>Khi kết nối Google, bạn cấp quyền trên trang của Google; Kim Academy không yêu cầu bạn cung cấp mật khẩu Google cho trung tâm.</p>
+                                </section>
+                                <section id="muc-dich"><h2>3. Mục đích sử dụng và chia sẻ</h2>
+                                    <p>Thông tin được sử dụng để cung cấp và quản lý dịch vụ đào tạo, liên hệ hỗ trợ, xử lý giao dịch và cải thiện trải nghiệm học tập. Nhân sự được phân quyền theo công việc phụ trách.</p>
+                                    <p>Kim Academy không bán dữ liệu Google hoặc sử dụng dữ liệu này để nhắm mục tiêu quảng cáo. Các tính năng được kết nối có thể chuyển dữ liệu cần thiết đến Google Drive, YouTube và Gemini theo mục đích nêu trong chính sách này.</p>
+                                </section>
+                                <section id="google"><h2>4. Kết nối Google Drive và YouTube</h2>
+                                    <p><strong>Google Drive:</strong> quyền chỉ đọc cho phép truy cập các tệp mà tài khoản được phép xem. Ứng dụng sử dụng quyền này để lấy các video nguồn được cung cấp cho buổi học, không sửa hoặc xóa tệp gốc.</p>
+                                    <p><strong>YouTube:</strong> quyền được cấp phục vụ xác định kênh, đăng và quản lý video, ảnh bìa, danh sách phát theo lựa chọn của người quản lý.</p>
+                                    <p>Video và thông tin hiển thị kèm theo có thể chứa dữ liệu người học. Phạm vi người xem phụ thuộc chế độ đăng tải; video đặt Công khai có thể được bất kỳ người dùng nào xem.</p>
+                                    <p>Việc sử dụng YouTube chịu <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Điều khoản dịch vụ YouTube</a> và <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Chính sách quyền riêng tư Google</a>.</p>
+                                </section>
+                                <section id="gemini"><h2>5. Nhận xét buổi học bằng Gemini</h2>
+                                    <p>Khi sử dụng nhận xét AI, nội dung video, thông tin buổi học và danh sách học viên liên quan được gửi đến Google Gemini để hỗ trợ đánh giá hoạt động dạy và học. Nhận xét cần được người phụ trách xem xét trước khi sử dụng.</p>
+                                    <div class="edu-privacy-important"><strong>Dữ liệu gửi đến dịch vụ AI</strong>
+                                        <p>Với Gemini API miễn phí, Google sử dụng dữ liệu đầu vào và kết quả để cải thiện dịch vụ, công nghệ học máy; quá trình này có thể bao gồm đánh giá của con người. Google yêu cầu không gửi thông tin cá nhân, nhạy cảm hoặc bí mật vào dịch vụ miễn phí.</p>
+                                        <p>Điều kiện xử lý phải phù hợp với nội dung được gửi và gói dịch vụ sử dụng, đặc biệt với video có hình ảnh, giọng nói hoặc tên người học.</p>
+                                    </div>
+                                    <p>Việc xử lý tại Google chịu <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Điều khoản Gemini API</a> và chính sách dữ liệu của nhà cung cấp.</p>
+                                </section>
+                                <section id="luu-tru"><h2>6. Lưu trữ và bảo vệ dữ liệu</h2>
+                                    <p>Thông tin được lưu phục vụ cung cấp dịch vụ và xử lý các yêu cầu liên quan; dữ liệu học tập và báo cáo có thể tiếp tục được lưu sau khi buổi học kết thúc. Kim Academy áp dụng phân quyền và các biện pháp bảo vệ phù hợp trong quá trình vận hành.</p>
+                                    <p>Các bản sao tạm được dọn theo cơ chế xử lý của dịch vụ. Việc dọn bản sao không xóa video gốc trên Drive hoặc video đã đăng YouTube, cũng không đồng nghĩa dữ liệu đã được nhà cung cấp xử lý sẽ được xóa ngay.</p>
+                                </section>
+                                <section id="quyen"><h2>7. Quyền kiểm soát và yêu cầu xóa dữ liệu</h2>
+                                    <p>Bạn có thể yêu cầu xem, sửa, ngừng sử dụng hoặc xóa dữ liệu liên quan qua email hỗ trợ. Kim Academy sẽ xác minh yêu cầu và trao đổi cách xử lý; một số dữ liệu có thể cần tiếp tục lưu để đối soát hoặc thực hiện nghĩa vụ liên quan.</p>
+                                    <p>Bạn có thể thu hồi quyền tại <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">phần kết nối ứng dụng Google</a> và quản lý video tại <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a>. Thu hồi quyền không tự xóa dữ liệu đã được lưu hoặc video đã đăng.</p>
+                                </section>
+                                <section id="tre-em"><h2>8. Học viên chưa thành niên</h2>
+                                    <p>Việc ghi hình, chia sẻ, đăng tải và xử lý dữ liệu học viên chưa thành niên cần có quyền và sự đồng ý phù hợp, bao gồm của cha mẹ hoặc người giám hộ khi cần. Tham gia lớp học không mặc nhiên đồng nghĩa đồng ý công khai video hoặc gửi dữ liệu cho AI.</p>
+                                </section>
+                                <section id="lien-he-du-lieu"><h2>9. Liên hệ và cập nhật chính sách</h2>
+                                    <p>Liên hệ <a href="mailto:quandxbp@gmail.com">quandxbp@gmail.com</a> để được hỗ trợ về dữ liệu. Chính sách có thể được cập nhật theo dịch vụ cung cấp; ngày cập nhật được hiển thị trên trang này.</p>
+                                </section>
+                            </article>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+    <!-- New pages remain draft until the owner approves publication. -->
+    <data noupdate="1">
+        <record id="page_privacy_policy" model="website.page">
+            <field name="name">Chính sách bảo mật Kim Academy</field>
+            <field name="url">/chinh-sach-bao-mat</field>
+            <field name="view_id" ref="privacy_policy"/>
+            <field name="is_published" eval="False"/>
+        </record>
+    </data>
+</odoo>

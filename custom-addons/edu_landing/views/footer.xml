@@ -59,6 +59,10 @@
                         </div>
                         <div class="edu-footer-bottom">
                             <p>© Kim Academy <span>·</span> Nuôi dưỡng niềm yêu thích tiếng Anh</p>
+                            <a class="edu-footer-privacy" href="/chinh-sach-bao-mat"
+                               t-if="request.env['website.page'].sudo().search_count([('url', '=', '/chinh-sach-bao-mat'), ('is_published', '=', True), '|', ('website_id', '=', False), ('website_id', '=', request.website.id)])">
+                                Chính sách bảo mật <i class="fa fa-angle-right ms-1" aria-hidden="true"/>
+                            </a>
                             <div class="edu-footer-social">
                                 <span>Theo dõi Kim</span>
                                 <div class="s_social_media text-start o_not_editable" data-snippet="s_social_media" data-name="Social Media" contenteditable="false">
