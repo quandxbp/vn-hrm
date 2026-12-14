@@ -18,3 +18,4 @@ from . import test_billing_baseline
 from . import test_video_link_editor
 from . import test_tuition_confirmation
 from . import test_fee_warning
+from . import test_tuition_tracker

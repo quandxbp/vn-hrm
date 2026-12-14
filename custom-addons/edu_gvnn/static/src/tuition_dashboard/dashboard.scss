@@ -1,0 +1,65 @@
+.o_tuition_dashboard {
+    background: $o-view-background-color; color: $o-gray-800; padding: 24px 28px;
+    height: 100%; overflow: auto; min-width: 0;
+    h1 { font-size: 26px; margin: 4px 0 8px; font-weight: 700; }
+    h2 { font-size: 16px; font-weight: 650; margin: 0; }
+    p { color: $o-gray-600; margin: 0; }
+    button { transition: background .15s; }
+    .td_header, .td_scope, .td_panel_heading, .td_pagination { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+    .td_eyebrow { color: $o-brand-primary; font-size: 10px; font-weight: 700; letter-spacing: 1.7px; }
+    .td_header_actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .td_scope { margin: 22px 0 16px; font-size: 12px; color: $o-gray-600;
+        .form-select { width: 210px; font-size: 13px; } }
+    .td_kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .td_card, .td_panel { background: $o-view-background-color; border: 1px solid $o-gray-200; border-radius: 14px; box-shadow: 0 3px 14px rgba(20,35,60,.035); }
+    .td_card { padding: 20px; text-align: left; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+        strong { font-size: clamp(19px, 1.8vw, 27px); font-weight: 700; white-space: nowrap; }
+        em { font-size: 13px; font-weight: 400; font-style: normal; }
+        small { color: $o-gray-600; font-size: 11px; }
+    }
+    button.td_card:hover { border-color: $o-brand-primary; }
+    .td_kpi_label { color: $o-gray-600; font-size: 12px; font-weight: 600; }
+    .td_out { border-top: 3px solid #dc657b; strong { color: #b9435c; } }
+    .td_low { border-top: 3px solid #dfac4d; strong { color: #a57625; } }
+    .td_credit { border-top: 3px solid #4a9e87; }
+    .td_received { border-top: 3px solid #7098c5; }
+    .td_charts { margin: 18px 0; display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.65fr); gap: 18px; }
+    .td_panel { padding: 22px; min-width: 0; }
+    .td_distribution_body { display: flex; align-items: center; gap: 24px; margin-top: 24px; }
+    .td_ring { width: 138px; height: 138px; border-radius: 50%; padding: 15px; flex: 0 0 auto;
+        > div { background: $o-view-background-color; border-radius: 50%; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        strong { font-size: 28px; } span { font-size: 11px; color: $o-gray-600; }
+    }
+    .td_legend { flex: 1; }
+    .td_legend_item { border: none; background: transparent; display: flex; justify-content: space-between; padding: 7px 0; width: 100%; font-size: 12px;
+        span { display: flex; gap: 8px; align-items: center; } i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; } }
+    .td_status_out { color: #b9435c; } .td_status_low { color: #a57625; } .td_status_healthy { color: #37816c; }
+    .td_status_unknown, .td_status_stopped { color: $o-gray-600; }
+    .td_panel_heading > span { font-size: 11px; color: $o-gray-600; }
+    .td_chart_key { display: flex; flex-wrap: wrap; gap: 18px; font-size: 11px; margin: 18px 0; color: $o-gray-600; }
+    .td_dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; }
+    .td_green { background: #4a9e87; } .td_blue { background: #7098c5; }
+    .td_bars { height: 137px; display: flex; gap: 3px; border-bottom: 1px solid $o-gray-200; }
+    .td_day { flex: 1; min-width: 0; text-align: center; position: relative;
+        > span { font-size: 9px; color: $o-gray-600; position: absolute; bottom: -17px; left: 0; right: 0; } }
+    .td_bar_pair { display: flex; align-items: flex-end; justify-content: center; height: 100%; gap: 2px;
+        i { flex: 1; max-width: 13px; border-radius: 3px 3px 0 0; } }
+    .td_activity { padding-bottom: 37px; }
+    .td_students .td_panel_heading p { font-size: 12px; margin-top: 6px; }
+    .td_search { position: relative; width: 280px; input { padding-left: 32px; font-size: 13px; } i { position: absolute; left: 11px; top: 11px; color: $o-gray-500; } }
+    .td_filters { display: flex; gap: 7px; flex-wrap: wrap; margin: 20px 0 16px; }
+    .td_chip { background: transparent; border: 1px solid $o-gray-200; border-radius: 20px; font-size: 12px; padding: 6px 11px; color: $o-gray-600;
+        span { margin-left: 7px; font-weight: 700; } &.active { background: rgba($o-brand-primary,.08); border-color: rgba($o-brand-primary,.35); color: $o-brand-primary; } }
+    .td_table_scroll { overflow-x: auto; }
+    table { width: 100%; min-width: 780px; font-size: 13px; th { font-size: 11px; color: $o-gray-600; background: $o-gray-100; font-weight: 600; } td, th { padding: 13px 12px; border-bottom: 1px solid $o-gray-200; } td strong { display: block; font-size: 12px; } td small { display: block; color: $o-gray-500; font-size: 10px; margin-top: 3px; } }
+    .td_money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .td_balance { font-weight: 700; }
+    .td_badge { white-space: nowrap; padding: 5px 9px; border-radius: 6px; background: $o-gray-100; font-size: 11px;
+        &.td_status_out { background: #fceef1; } &.td_status_low { background: #fcf5e6; } &.td_status_healthy { background: #edf7f3; } }
+    .td_row_actions { display: flex; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+    .td_pagination { margin-top: 14px; font-size: 12px; color: $o-gray-600; }
+    .td_footnote { margin: 16px 0; font-size: 11px; line-height: 1.7; }
+    .td_empty { padding: 35px; text-align: center; color: $o-gray-600; }
+    @media (max-width: 1100px) { .td_kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .td_charts { grid-template-columns: 1fr; } }
+    @media (max-width: 576px) { padding: 16px 12px; .td_header, .td_scope, .td_students .td_panel_heading { align-items: stretch; flex-direction: column; } h1 { font-size: 23px; } .td_scope .form-select, .td_search { width: 100%; } .td_kpis { gap: 9px; } .td_card { padding: 13px 11px; strong { font-size: 18px; } small { font-size: 10px; } } .td_panel { padding: 16px 12px; } .td_distribution_body { gap: 16px; } .td_ring { width: 118px; height: 118px; padding: 12px; } .td_header_actions { gap: 5px; .btn { font-size: 12px; padding: 7px 10px; } } .td_activity { padding-bottom: 36px; } .td_bars { gap: 2px; } }
+}

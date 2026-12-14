@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+<t t-name="edu_gvnn.TuitionDashboard">
+    <div class="o_tuition_dashboard">
+        <header class="td_header">
+            <div><div class="td_eyebrow">TÀI CHÍNH HỌC VIÊN</div><h1>Theo dõi học phí</h1>
+                <p t-if="state.data">Đến hôm nay, <strong t-esc="state.data.date_label"/> · Cập nhật lúc <t t-esc="state.updated"/></p></div>
+            <div class="td_header_actions">
+                <button class="btn btn-light" t-on-click="() => this.report('month')" t-att-disabled="state.opening || state.loading"><i class="fa fa-table me-1"/> Bảng tháng</button>
+                <button class="btn btn-light" t-on-click="() => this.report('year')" t-att-disabled="state.opening || state.loading">Tổng hợp năm</button>
+                <button class="btn btn-primary" t-on-click="() => this.load()" t-att-disabled="state.loading || state.opening"><i t-att-class="state.loading ? 'fa fa-spinner fa-spin me-1' : 'fa fa-refresh me-1'"/> Cập nhật</button>
+            </div>
+        </header>
+        <div t-if="state.error" class="alert alert-warning" role="alert"><t t-esc="state.error"/> <span t-if="state.data">Đang hiển thị số liệu từ lần cập nhật trước.</span></div>
+        <div t-if="!state.data" class="td_empty"><t t-if="state.loading"><i class="fa fa-spinner fa-spin"/> Đang tải tổng quan học phí…</t><t t-else="">Chưa tải được tổng quan. Bấm Cập nhật để thử lại.</t></div>
+        <t t-else="">
+            <div class="td_scope"><span><i class="fa fa-calendar-check-o me-1"/> Buổi đã xác nhận gần nhất: <strong t-esc="state.data.latest_lesson || 'Chưa có'"/></span>
+                <select class="form-select" aria-label="Phạm vi học viên" t-on-change="scopeChanged" t-att-disabled="state.loading || state.opening">
+                    <option value="studying" t-att-selected="state.scope === 'studying'">Học viên đang học</option><option value="all" t-att-selected="state.scope === 'all'">Tất cả học viên</option><option value="stopped" t-att-selected="state.scope === 'stopped'">Học viên ngưng học</option>
+                </select>
+            </div>
+            <section class="td_kpis">
+                <button class="td_card td_credit" t-on-click="() => this.setFilter('all')"><span class="td_kpi_label">Học phí còn lại</span><strong t-esc="money(state.data.summary.credit)"/><small>Tổng số dư dương · không bù trừ nợ</small></button>
+                <button class="td_card td_out" t-on-click="() => this.setFilter('out')"><span class="td_kpi_label"><i class="fa fa-exclamation-circle"/> Hết học phí</span><strong><t t-esc="state.data.counts.out"/> <em>học viên</em></strong><small>Tiền còn thiếu: <t t-esc="money(state.data.summary.debt)"/></small></button>
+                <button class="td_card td_low" t-on-click="() => this.setFilter('low')"><span class="td_kpi_label"><i class="fa fa-clock-o"/> Gần hết học phí</span><strong><t t-esc="state.data.counts.low"/> <em>học viên</em></strong><small>Số dư dương dưới <t t-esc="money(state.data.low_threshold)"/></small></button>
+                <div class="td_card td_received"><span class="td_kpi_label">Đã thu tháng <t t-esc="state.data.month_label"/></span><strong t-esc="money(state.data.summary.received)"/><small>Đã hoàn: <t t-esc="money(state.data.summary.refund)"/></small></div>
+            </section>
+            <section class="td_charts">
+                <div class="td_panel td_distribution"><h2>Tình hình học phí</h2><div class="td_distribution_body">
+                    <div class="td_ring" t-att-style="ringStyle"><div><strong t-esc="state.data.student_count"/><span>học viên</span></div></div>
+                    <div class="td_legend"><t t-foreach="['out','low','healthy','unknown','stopped']" t-as="key" t-key="key"><button t-if="state.data.counts[key] || key !== 'stopped'" t-att-class="'td_legend_item td_status_' + key" t-on-click="() => this.setFilter(key)"><span><i/><t t-esc="labels[key]"/></span><b t-esc="state.data.counts[key]"/></button></t></div>
+                </div></div>
+                <div class="td_panel td_activity"><div class="td_panel_heading"><h2>Phát sinh trong tháng</h2><span>01 → <t t-esc="state.data.date_label"/></span></div>
+                    <div class="td_chart_key"><span><i class="td_dot td_green"/>Thu: <b t-esc="money(state.data.summary.received)"/></span><span><i class="td_dot td_blue"/>Đã học: <b t-esc="money(state.data.summary.learned)"/></span></div>
+                    <div class="td_bars" role="img" aria-label="Biểu đồ thu học phí và tiền đã học theo ngày"><t t-foreach="state.data.trend" t-as="day" t-key="day.day"><div class="td_day" t-att-title="'Ngày ' + day.day + ': Thu ' + money(day.received) + '; Đã học ' + money(day.learned)"><div class="td_bar_pair"><i class="td_green" t-att-style="barHeight(day.received)"/><i class="td_blue" t-att-style="barHeight(day.learned)"/></div><span t-esc="day.day"/></div></t></div>
+                </div>
+            </section>
+            <section class="td_panel td_students"><div class="td_panel_heading"><div><h2>Học viên cần theo dõi</h2><p>Ưu tiên học viên hết và gần hết học phí</p></div><div class="td_search"><i class="fa fa-search"/><input class="form-control" placeholder="Tìm tên hoặc mã học viên…" aria-label="Tìm học viên" t-att-value="state.search" t-on-input="search"/></div></div>
+                <div class="td_filters"><t t-foreach="filters" t-as="key" t-key="key"><button t-if="key !== 'stopped' || state.scope !== 'studying'" t-att-class="'td_chip ' + (state.filter === key ? 'active' : '')" t-on-click="() => this.setFilter(key)"><t t-esc="labels[key]"/><span t-esc="statusCount(key)"/></button></t></div>
+                <div class="td_table_scroll"><table><thead><tr><th>Học viên</th><th>Tình trạng</th><th class="td_money">Số dư hiện tại</th><th class="td_money">Đã thu tháng này</th><th class="td_money">Đã học tháng này</th><th/></tr></thead><tbody>
+                    <tr t-foreach="rows" t-as="row" t-key="row.id"><td><strong t-esc="row.name"/><small t-esc="row.code"/><small t-if="row.note" class="td_note" t-esc="row.note"/></td><td><span t-att-class="'td_badge td_status_' + row.status" t-esc="labels[row.status]"/></td><td t-att-class="'td_money td_balance ' + (row.balance !== null &amp;&amp; row.balance &lt;= 0 ? 'text-danger' : '')" t-esc="money(row.balance)"/><td class="td_money" t-esc="row.balance === null ? '—' : money(row.received)"/><td class="td_money" t-esc="row.balance === null ? '—' : money(row.learned)"/><td><div class="td_row_actions"><button class="btn btn-sm btn-primary" t-on-click="() => this.payment(row.id)" t-att-disabled="state.opening || state.loading"><i class="fa fa-plus me-1"/>Thu tiền</button><button class="btn btn-sm btn-light" t-on-click="() => this.details(row.id)" t-att-disabled="state.opening || state.loading" title="Xem chi tiết" aria-label="Xem chi tiết học phí"><i class="fa fa-list-alt"/></button></div></td></tr>
+                    <tr t-if="!rows.length"><td colspan="6" class="td_empty">Không có học viên phù hợp với bộ lọc này.</td></tr>
+                </tbody></table></div>
+                <div class="td_pagination"><span><t t-esc="filteredRows.length"/> học viên <t t-if="filteredRows.length">· Trang <t t-esc="state.page + 1"/>/<t t-esc="Math.ceil(filteredRows.length / 20)"/></t></span><div><button class="btn btn-sm btn-light" aria-label="Trang trước" t-att-disabled="state.page === 0" t-on-click="() => state.page--"><i class="fa fa-chevron-left"/></button><button class="btn btn-sm btn-light ms-1" aria-label="Trang sau" t-att-disabled="(state.page + 1) * 20 >= filteredRows.length" t-on-click="() => state.page++"><i class="fa fa-chevron-right"/></button></div></div>
+            </section>
+            <p class="td_footnote"><i class="fa fa-info-circle me-1"/> Chỉ trừ học phí các buổi đã xác nhận và học viên có mặt. Bỏ qua phát sinh có ngày sau hôm nay. Số liệu phụ thuộc việc nhập thu tiền, điểm danh và xác nhận buổi học; tự cập nhật mỗi phút. Các phiếu thu gộp Excel mang ngày quy ước.</p>
+        </t>
+    </div>
+</t>
+</templates>

@@ -1,0 +1,153 @@
+<odoo>
+    <record id="action_edu_tuition_dashboard" model="ir.actions.client">
+        <field name="name">Theo dõi học phí</field>
+        <field name="tag">edu_gvnn.tuition_dashboard</field>
+    </record>
+    <record id="view_edu_tuition_tracker_form" model="ir.ui.view">
+        <field name="name">edu.tuition.tracker.form</field>
+        <field name="model">edu.tuition.tracker</field>
+        <field name="arch" type="xml">
+            <form string="Theo dõi học phí" class="edu_form edu_tuition_tracker" create="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_refresh" type="object" string="Cập nhật" class="btn-primary" icon="fa-refresh"/>
+                    <button name="action_open_year" type="object" string="Tổng hợp năm" invisible="display_mode != 'month' or needs_refresh" icon="fa-table"/>
+                    <button name="action_open_month" type="object" string="Theo dõi tháng" invisible="display_mode != 'year' or needs_refresh" icon="fa-calendar"/>
+                    <button name="action_export" type="object" string="Xuất Excel" icon="fa-download" invisible="needs_refresh"/>
+                </header>
+                <sheet>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="display_mode" invisible="1"/>
+                    <field name="needs_refresh" invisible="1"/>
+                    <field name="generated_key" invisible="1"/>
+                    <field name="month_number" invisible="1"/>
+                    <field name="covered_count" invisible="1"/>
+                    <field name="collection_count" invisible="1"/>
+                    <div class="edu_tuition_heading"><div><h1>Theo dõi học phí</h1><field name="period_label" nolabel="1" readonly="1"/></div></div>
+                    <div class="edu_tuition_toolbar">
+                        <div invisible="display_mode == 'year'"><label for="month"/><field name="month" nolabel="1"/></div>
+                        <div><label for="year"/><field name="year" nolabel="1" options="{'format': False}"/></div>
+                        <div class="edu_tuition_student_filter"><label for="student_ids" string="Tìm học viên"/><field name="student_ids" nolabel="1" widget="many2many_tags" options="{'no_create': True}" placeholder="Tên học viên..."/></div>
+                        <div><label for="student_state" string="Trạng thái"/><field name="student_state" nolabel="1"/></div>
+                        <div><label for="warning_filter"/><field name="warning_filter" nolabel="1"/></div>
+                    </div>
+                    <div class="alert alert-warning my-3" role="status" invisible="not needs_refresh">Bộ lọc đã thay đổi. Bấm Cập nhật để xem dữ liệu.</div>
+                    <div class="edu_tuition_metrics" invisible="needs_refresh or not collection_count">
+                        <div><span>Đã thu</span><field name="received_amount" nolabel="1" readonly="1"/></div>
+                        <div invisible="not covered_count"><span>Tiền đã học</span><field name="learned_amount" nolabel="1" readonly="1"/></div>
+                        <div invisible="not covered_count"><span>Số dư cuối kỳ</span><field name="closing_amount" nolabel="1" readonly="1" decoration-danger="closing_amount &lt; 0"/></div>
+                    </div>
+                    <div class="edu_tuition_caption" invisible="needs_refresh"><field name="student_count" nolabel="1" readonly="1"/> học viên · Cập nhật <field name="generated_at" nolabel="1" readonly="1"/></div>
+                    <div class="alert alert-info" invisible="needs_refresh or collection_count">Chưa có dữ liệu trong kỳ đã chọn.</div>
+                    <field name="line_ids" readonly="1" nolabel="1" invisible="needs_refresh or display_mode != 'month'">
+                        <tree create="0" edit="0" delete="0" limit="200" decoration-muted="(not has_period_data and not has_history) or student_state == 'stopped'">
+                            <field name="currency_id" column_invisible="1"/>
+                            <field name="tracker_id" column_invisible="1"/>
+                            <field name="has_period_data" column_invisible="1"/>
+                            <field name="has_history" column_invisible="1"/>
+                            <field name="student_state" column_invisible="1"/>
+                            <field name="student_name" width="210px"/>
+                            <field name="opening_amount" string="Dư đầu kỳ" width="135px" invisible="not has_period_data"/>
+                            <field name="received_amount" string="Đã đóng" width="135px" invisible="not has_period_data and not has_history"/>
+                            <field name="learned_amount" string="Đã học" width="135px" invisible="not has_period_data"/>
+                            <field name="closing_amount" string="Còn lại" width="135px" invisible="not has_period_data" decoration-danger="closing_amount &lt;= 0"/>
+                            <field name="fee_warning" widget="badge" width="140px" decoration-danger="fee_warning == 'out'" decoration-warning="fee_warning == 'low'"/>
+                            <field name="payment_button" string="Thao tác" widget="edu_tuition_actions" width="170px"/>
+                        </tree>
+                    </field>
+                    <field name="year_line_ids" readonly="1" nolabel="1" invisible="needs_refresh or display_mode != 'year'">
+                        <tree create="0" edit="0" delete="0" limit="200" decoration-muted="(not has_period_data and not has_history) or student_state == 'stopped'">
+                            <field name="currency_id" column_invisible="1"/>
+                            <field name="tracker_id" column_invisible="1"/>
+                            <field name="has_period_data" column_invisible="1"/>
+                            <field name="has_history" column_invisible="1"/>
+                            <field name="coverage_month" column_invisible="1"/>
+                            <field name="student_code" string="Mã HV" width="90px"/>
+                            <field name="student_name" width="210px"/>
+                            <field name="payment_button" string="Thao tác" widget="edu_tuition_actions" width="170px"/>
+                            <field name="coverage_start" width="110px"/>
+                            <field name="opening_amount" width="145px" invisible="not has_period_data"/>
+                            <field name="month_01" width="120px" widget="edu_tuition_month" options="{'month': 1}"
+                                   column_invisible="parent.month_number &lt; 1" invisible="not month_01 and (not has_period_data or coverage_month &gt; 1)"/>
+                            <field name="month_02" width="120px" widget="edu_tuition_month" options="{'month': 2}"
+                                   column_invisible="parent.month_number &lt; 2" invisible="not month_02 and (not has_period_data or coverage_month &gt; 2)"/>
+                            <field name="month_03" width="120px" widget="edu_tuition_month" options="{'month': 3}"
+                                   column_invisible="parent.month_number &lt; 3" invisible="not month_03 and (not has_period_data or coverage_month &gt; 3)"/>
+                            <field name="month_04" width="120px" widget="edu_tuition_month" options="{'month': 4}"
+                                   column_invisible="parent.month_number &lt; 4" invisible="not month_04 and (not has_period_data or coverage_month &gt; 4)"/>
+                            <field name="month_05" width="120px" widget="edu_tuition_month" options="{'month': 5}"
+                                   column_invisible="parent.month_number &lt; 5" invisible="not month_05 and (not has_period_data or coverage_month &gt; 5)"/>
+                            <field name="month_06" width="120px" widget="edu_tuition_month" options="{'month': 6}"
+                                   column_invisible="parent.month_number &lt; 6" invisible="not month_06 and (not has_period_data or coverage_month &gt; 6)"/>
+                            <field name="month_07" width="120px" widget="edu_tuition_month" options="{'month': 7}"
+                                   column_invisible="parent.month_number &lt; 7" invisible="not month_07 and (not has_period_data or coverage_month &gt; 7)"/>
+                            <field name="month_08" width="120px" widget="edu_tuition_month" options="{'month': 8}"
+                                   column_invisible="parent.month_number &lt; 8" invisible="not month_08 and (not has_period_data or coverage_month &gt; 8)"/>
+                            <field name="month_09" width="120px" widget="edu_tuition_month" options="{'month': 9}"
+                                   column_invisible="parent.month_number &lt; 9" invisible="not month_09 and (not has_period_data or coverage_month &gt; 9)"/>
+                            <field name="month_10" width="120px" widget="edu_tuition_month" options="{'month': 10}"
+                                   column_invisible="parent.month_number &lt; 10" invisible="not month_10 and (not has_period_data or coverage_month &gt; 10)"/>
+                            <field name="month_11" width="120px" widget="edu_tuition_month" options="{'month': 11}"
+                                   column_invisible="parent.month_number &lt; 11" invisible="not month_11 and (not has_period_data or coverage_month &gt; 11)"/>
+                            <field name="month_12" width="120px" widget="edu_tuition_month" options="{'month': 12}"
+                                   column_invisible="parent.month_number &lt; 12" invisible="not month_12 and (not has_period_data or coverage_month &gt; 12)"/>
+                            <field name="received_amount" width="145px" invisible="not has_period_data and not has_history"/>
+                            <field name="refund_amount" width="130px" optional="hide" invisible="not has_period_data"/>
+                            <field name="learned_amount" width="145px" invisible="not has_period_data"/>
+                            <field name="rounding_adjustment" optional="hide" invisible="not has_period_data"/>
+                            <field name="closing_amount" width="145px" invisible="not has_period_data" decoration-danger="closing_amount &lt;= 0"/>
+                            <field name="student_state" string="Hiện trạng" optional="hide"/>
+                            <field name="fee_warning" widget="badge" width="145px" decoration-danger="fee_warning == 'out'" decoration-warning="fee_warning == 'low'"/>
+                            <field name="data_note" width="230px" optional="show"/>
+                        </tree>
+                    </field>
+
+                    <p class="edu_tuition_hint">Tổng thu gồm số liệu Excel và phiếu thu sau ngày chốt của tháng. Số dư được tính từ ngày đầu kỳ trên từng dòng. Chọn Tất cả để xem cả học viên chỉ có trong Excel.</p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_edu_tuition_tracker_detail_form" model="ir.ui.view">
+        <field name="name">edu.tuition.tracker.detail.form</field>
+        <field name="model">edu.tuition.tracker.line</field>
+        <field name="arch" type="xml">
+            <form string="Chi tiết học phí" create="0" edit="0" delete="0">
+                <sheet>
+                    <field name="currency_id" invisible="1"/><field name="has_period_data" invisible="1"/><field name="has_history" invisible="1"/>
+                    <group><group><field name="student_name"/><field name="period_label"/><field name="coverage_start"/><field name="data_note" invisible="not data_note"/></group>
+                        <group><field name="opening_amount" invisible="not has_period_data"/><field name="received_amount"/><field name="refund_amount" invisible="not has_period_data"/><field name="learned_amount" invisible="not has_period_data"/><field name="rounding_adjustment" invisible="not rounding_adjustment"/><field name="closing_amount" invisible="not has_period_data" decoration-danger="closing_amount &lt;= 0"/></group></group>
+                    <notebook>
+                        <page string="Thu theo Excel" invisible="not has_history">
+                            <field name="history_ids" readonly="1" nolabel="1">
+                                <tree create="0" edit="0" delete="0">
+                                    <field name="currency_id" column_invisible="1"/><field name="month_label"/><field name="coverage_through"/><field name="amount"/><field name="source_ref"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Thu / Hoàn tiền">
+                            <field name="payment_ids" readonly="1" nolabel="1">
+                                <tree create="0" edit="0" delete="0" decoration-danger="payment_type == 'refund'">
+                                    <field name="currency_id" column_invisible="1"/><field name="date"/><field name="ref"/><field name="payment_type"/><field name="amount"/><field name="method"/><field name="note"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Buổi đã tính tiền">
+                            <field name="attendance_ids" readonly="1" nolabel="1">
+                                <tree create="0" edit="0" delete="0">
+                                    <field name="currency_id" column_invisible="1"/><field name="date"/><field name="teacher_id"/><field name="charge_hours" string="Giờ học viên"/><field name="charge_amount"/>
+                                </tree>
+                            </field>
+                            <p class="text-muted">Chỉ gồm buổi Đã dạy và học viên có mặt trong kỳ đang xem.</p>
+                        </page>
+                    </notebook>
+                </sheet>
+                <footer><button string="Đóng" special="cancel" class="btn-primary"/></footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_edu_tuition_tracker" model="ir.actions.server">
+        <field name="name">Tổng hợp tháng</field><field name="model_id" ref="model_edu_tuition_tracker"/><field name="state">code</field><field name="code">action = model.dashboard_open_report('month')</field>
+    </record>
+    <record id="action_edu_tuition_tracker_year" model="ir.actions.server">
+        <field name="name">Tổng hợp năm</field><field name="model_id" ref="model_edu_tuition_tracker"/><field name="state">code</field><field name="code">action = model.dashboard_open_report('year')</field>
+    </record>
+</odoo>

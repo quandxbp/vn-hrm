@@ -35,7 +35,23 @@
     <menuitem id="menu_edu_week_alert_list" name="Cảnh báo học viên" parent="menu_edu_report_root"
               action="action_edu_week_alert" sequence="10"/>
     <menuitem id="menu_edu_report_finance" name="Tổng quan tài chính" parent="menu_edu_report_root"
-              action="action_edu_report_finance" sequence="20" groups="edu_gvnn.group_edu_manager"/>
+              action="action_edu_finance_dashboard" sequence="20" groups="edu_gvnn.group_edu_manager"/>
+    <menuitem id="menu_edu_tuition_tracker" name="Theo dõi học phí" parent="menu_edu_report_root"
+              sequence="30" groups="edu_gvnn.group_edu_staff"/>
+    <record id="menu_edu_tuition_tracker" model="ir.ui.menu">
+        <field name="action" eval="False"/>
+    </record>
+    <menuitem id="menu_edu_tuition_dashboard" name="Thống kê" parent="menu_edu_tuition_tracker"
+              action="action_edu_tuition_dashboard" sequence="10" groups="edu_gvnn.group_edu_staff"/>
+    <menuitem id="menu_edu_tuition_month" name="Tổng hợp tháng" parent="menu_edu_tuition_tracker"
+              action="action_edu_tuition_tracker" sequence="20" groups="edu_gvnn.group_edu_staff"/>
+    <menuitem id="menu_edu_tuition_year" name="Tổng hợp năm" parent="menu_edu_tuition_tracker"
+              action="action_edu_tuition_tracker_year" sequence="30" groups="edu_gvnn.group_edu_staff"/>
+    <record id="menu_edu_tuition_collection_history" model="ir.ui.menu">
+        <field name="name">Lịch sử thu theo tháng</field>
+        <field name="parent_id" ref="menu_edu_tuition_tracker"/>
+        <field name="active" eval="False"/>
+    </record>
 
     <menuitem id="menu_edu_teachers_root" name="Giáo viên" parent="menu_edu_root" sequence="30"/>
     <menuitem id="menu_edu_teacher" name="Giáo viên" parent="menu_edu_students_root"
@@ -56,6 +72,7 @@
               action="action_edu_report_salary" sequence="40" groups="edu_gvnn.group_edu_manager"/>
     <menuitem id="menu_edu_report_tuition" name="Học phí" parent="menu_edu_report_root"
               action="action_edu_report_tuition" sequence="30" groups="edu_gvnn.group_edu_manager"/>
+    <record id="menu_edu_report_tuition" model="ir.ui.menu"><field name="active" eval="False"/></record>
     <record id="menu_edu_week_alert" model="ir.ui.menu"><field name="active" eval="False"/></record>
     <record id="menu_edu_export_week" model="ir.ui.menu"><field name="active" eval="False"/></record>
     <record id="menu_edu_teachers_root" model="ir.ui.menu"><field name="active" eval="False"/></record>

@@ -1,0 +1,44 @@
+.edu_tuition_tracker {
+    .o_form_sheet { max-width: none !important; }
+    .edu_tuition_heading {
+        margin-bottom: 16px;
+        h1 { margin: 0 0 4px; font-size: 24px; color: $o-brand-primary; }
+        .o_field_widget { color: $o-gray-600; font-size: 14px; }
+    }
+    .edu_tuition_toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: end;
+        padding: 12px 0;
+        > div { flex: 0 0 130px; min-width: 0; }
+        > .edu_tuition_student_filter { flex: 1 1 200px; }
+        label { display: block; margin-bottom: 4px; font-size: 12px; color: $o-gray-600; }
+        .o_field_widget { width: 100%; margin: 0; }
+    }
+    .edu_tuition_metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin: 12px 0;
+        > div { padding: 14px 18px; background: $o-gray-100; border-radius: 8px; min-width: 0; }
+        span { color: $o-gray-600; }
+        .o_field_widget { display: block; font-size: 22px; font-weight: 600; margin: 4px 0 0; }
+    }
+    .edu_tuition_caption { color: $o-gray-600; font-size: 12px; margin: 12px 0; }
+    .edu_tuition_caption .o_field_widget { width: auto !important; display: inline; margin: 0; }
+    .o_field_x2many { max-width: 100%; min-width: 0; }
+    .edu_tuition_month { font: inherit; white-space: nowrap; text-decoration: none; }
+    .edu_tuition_month:hover { text-decoration: underline; }
+    .o_list_table .o_data_cell { vertical-align: middle; }
+    .edu_tuition_hint { color: $o-gray-600; font-size: 12px; margin-top: 12px; }
+    @media (max-width: 767px) {
+        .edu_tuition_toolbar > div { flex: 1 1 calc(50% - 12px); }
+        .edu_tuition_toolbar > .edu_tuition_student_filter { flex-basis: 100%; }
+        .edu_tuition_metrics {
+            grid-template-columns: 1fr;
+            > div { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; }
+            .o_field_widget { margin: 0; font-size: 19px; }
+        }
+    }
+}

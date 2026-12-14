@@ -1,0 +1,16 @@
+<templates xml:space="preserve">
+    <t t-name="edu_gvnn.TuitionMonthField">
+        <button type="button" class="btn btn-link p-0 edu_tuition_month" title="Xem chi tiết thu của tháng"
+                t-on-click.stop="openMonth"><t t-esc="formattedValue"/></button>
+    </t>
+    <t t-name="edu_gvnn.TuitionPaymentButton">
+        <div t-if="props.actionMethod === 'both'" class="d-flex gap-1 text-nowrap">
+            <button t-if="props.record.data[props.name]" type="button" class="btn btn-sm btn-outline-primary" t-on-click.stop="addReceipt">Thu tiền</button>
+            <button type="button" class="btn btn-sm btn-light" t-on-click.stop="showDetails">Chi tiết</button>
+        </div>
+        <button t-else="" type="button" class="btn btn-sm btn-outline-primary text-nowrap" t-on-click.stop="addPayment">
+            <t t-if="props.actionMethod === 'action_details'"><i class="fa fa-list-alt me-1" aria-hidden="true"/>Chi tiết</t>
+            <t t-else=""><i class="fa fa-plus me-1" aria-hidden="true"/>Thu tiền</t>
+        </button>
+    </t>
+</templates>

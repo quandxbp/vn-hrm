@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="edu_gvnn.FinanceDashboard">
+        <div class="o_tuition_dashboard o_finance_dashboard">
+            <header class="td_header">
+                <div><h1>Tổng quan tài chính</h1></div>
+                <div class="td_header_actions">
+                    <button class="btn btn-light" t-on-click="() => this.details(state.data.month, true)" t-att-disabled="state.busy || !state.data">
+                        <i class="fa fa-table me-1" aria-hidden="true"/> Bảng phân tích
+                    </button>
+                    <button class="btn btn-primary" t-on-click="() => this.load()" t-att-disabled="state.busy">
+                        <i t-att-class="'fa fa-refresh me-1 ' + (state.busy ? 'fa-spin' : '')" aria-hidden="true"/> Cập nhật
+                    </button>
+                </div>
+            </header>
+            <div t-if="state.error" class="alert alert-warning mt-3" role="alert">
+                <t t-esc="state.error"/> <span t-if="state.data">Đang hiển thị số liệu lần tải trước.</span>
+            </div>
+            <div t-if="!state.data" class="td_empty" role="status">
+                <t t-if="state.busy">Đang tải báo cáo…</t><t t-else="">Bấm Cập nhật để thử lại.</t>
+            </div>
+            <t t-else="">
+                <div class="fd_filters" aria-label="Bộ lọc kỳ báo cáo">
+                    <label>Năm
+                        <select class="form-select" t-on-change="changeYear" t-att-disabled="state.busy">
+                            <option t-foreach="state.data.years" t-as="year" t-key="year"
+                                    t-att-value="year" t-att-selected="state.data.year === year" t-esc="year"/>
+                        </select>
+                    </label>
+                    <label>Tháng
+                        <select class="form-select" t-on-change="changeMonth" t-att-disabled="state.busy">
+                            <option value="0" t-att-selected="state.data.month === 0">Cả năm</option>
+                            <option t-foreach="state.data.months" t-as="row" t-key="row.month"
+                                    t-att-value="row.month" t-att-selected="state.data.month === row.month">Tháng <t t-esc="row.month"/></option>
+                        </select>
+                    </label>
+                </div>
+                <t t-set="summary" t-value="state.data.summary"/>
+                <section class="td_kpis" aria-label="Tổng hợp tài chính trong kỳ">
+                    <div class="td_card fd_income"><span class="td_kpi_label">Thu học phí</span><strong t-esc="money(summary.has_data ? summary.income : null)"/><small t-if="summary.refund">Đã hoàn <t t-esc="money(summary.refund)"/></small></div>
+                    <div class="td_card fd_revenue"><span class="td_kpi_label">Tiền đã học</span><strong t-esc="money(summary.has_data ? summary.revenue : null)"/></div>
+                    <div class="td_card fd_cost"><span class="td_kpi_label">Tổng chi phí ghi nhận</span><strong t-esc="money(summary.has_data ? summary.total_cost : null)"/><small t-if="summary.has_data">Lương GV <t t-esc="money(summary.salary)"/></small></div>
+                    <div class="td_card fd_profit"><span class="td_kpi_label" t-esc="summary.historical ? 'Lãi sau lương' : 'Lãi/lỗ ghi nhận'"/><strong t-esc="money(summary.historical ? summary.after_salary : summary.profit)"/></div>
+                </section>
+                <section class="td_panel fd_section">
+                    <div class="td_panel_heading"><h2>Diễn biến năm <t t-esc="state.data.year"/></h2><button t-if="state.data.month" class="btn btn-sm btn-light" t-on-click="() => this.selectMonth(0)" t-att-disabled="state.busy">Xem cả năm</button></div>
+                    <div class="td_chart_key"><span t-foreach="series" t-as="item" t-key="item.key"><i t-att-class="'td_dot fd_' + item.color" aria-hidden="true"/><t t-esc="item.label"/></span></div>
+                    <div class="fd_chart_scroll">
+                        <div class="fd_chart">
+                            <button t-foreach="state.data.months" t-as="row" t-key="row.month" type="button"
+                                    t-on-click="() => this.selectMonth(row.month)" t-att-disabled="state.busy"
+                                    t-att-aria-pressed="state.data.month === row.month ? 'true' : 'false'"
+                                    t-att-aria-label="chartLabel(row)" t-att-title="chartLabel(row)">
+                                <span class="fd_bars" aria-hidden="true">
+                                    <i t-foreach="series" t-as="item" t-key="item.key" t-att-class="'fd_' + item.color" t-att-style="barHeight(row[item.key])"/>
+                                </span>
+                                <span>T<t t-esc="row.month"/></span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+                <section class="td_panel fd_section">
+                    <div class="td_panel_heading"><h2>Chi tiết <t t-esc="state.data.month ? 'tháng ' + state.data.period : 'năm ' + state.data.year"/></h2></div>
+                    <div class="td_table_scroll">
+                        <table>
+                            <thead><tr><th scope="col">Tháng</th><th scope="col" class="td_money">Thu học phí</th><th scope="col" class="td_money">Tiền đã học</th><th scope="col" class="td_money">Lương GV</th><th scope="col" class="td_money">Chi phí khác</th><th scope="col" class="td_money">Tổng chi phí</th><th scope="col" class="td_money">Lãi/lỗ</th><th scope="col" class="visually-hidden">Thao tác</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="rows" t-as="row" t-key="row.month">
+                                    <td><strong><t t-esc="row.month"/>/<t t-esc="state.data.year"/></strong><small t-if="row.historical">Có số liệu lịch sử</small></td>
+                                    <td class="td_money" t-esc="money(row.income)"/>
+                                    <td class="td_money" t-esc="money(row.revenue)"/>
+                                    <td class="td_money" t-esc="money(row.salary)"/>
+                                    <td class="td_money" t-esc="money(row.historical &amp;&amp; !row.other_expense ? null : row.other_expense)"/>
+                                    <td class="td_money" t-esc="money(row.total_cost)"/>
+                                    <td class="td_money td_balance"><t t-esc="money(row.historical ? row.after_salary : row.profit)"/><small t-if="row.historical">Lãi sau lương</small></td>
+                                    <td class="td_money"><button class="btn btn-sm btn-light" t-on-click="() => this.details(row.month)" t-att-disabled="state.busy" t-att-aria-label="'Chi tiết tháng ' + row.month"><i class="fa fa-list-alt me-1" aria-hidden="true"/> Chi tiết</button></td>
+                                </tr>
+                                <tr t-if="!rows.length"><td colspan="8" class="td_empty">Chưa có số liệu trong kỳ này.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p t-if="summary.historical" class="td_footnote">Kỳ có số liệu lịch sử còn thiếu chi phí khác. Lãi sau lương bằng tiền đã học trừ lương giáo viên.</p>
+                </section>
+            </t>
+        </div>
+    </t>
+</templates>

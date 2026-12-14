@@ -175,10 +175,12 @@
             <pivot>
                 <field name="date" type="row" interval="month"/>
                 <field name="income" type="measure"/>
+                <field name="revenue" type="measure"/>
                 <field name="salary" type="measure"/>
                 <field name="other_expense" type="measure"/>
-                <field name="cash_flow" type="measure"/>
-                <field name="revenue" type="measure"/>
+                <field name="total_cost" type="measure"/>
+                <field name="after_salary" type="measure"/>
+                <field name="profit" type="measure"/>
             </pivot>
         </field>
     </record>
@@ -189,9 +191,31 @@
         <field name="arch" type="xml">
             <graph type="bar">
                 <field name="date" interval="month"/>
-                <field name="income" type="measure"/>
-                <field name="total_cost" type="measure"/>
+                <field name="after_salary" type="measure"/>
             </graph>
+        </field>
+    </record>
+
+    <record id="view_edu_report_finance_tree" model="ir.ui.view">
+        <field name="name">edu.report.finance.tree</field>
+        <field name="model">edu.report.finance</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0">
+                <field name="currency_id" column_invisible="True"/>
+                <field name="date"/>
+                <field name="source"/>
+                <field name="coverage_through" optional="show"/>
+                <field name="income" sum="Tổng thu học phí"/>
+                <field name="refund" optional="hide" sum="Tổng hoàn học phí"/>
+                <field name="revenue" sum="Tổng tiền đã học"/>
+                <field name="salary" optional="hide" sum="Tổng lương giáo viên"/>
+                <field name="other_expense" optional="hide" sum="Tổng chi phí khác"/>
+                <field name="total_cost" sum="Tổng chi phí"/>
+                <field name="after_salary" sum="Tổng lãi sau lương"/>
+                <field name="profit" sum="Tổng lãi/lỗ ghi nhận"/>
+                <field name="source_note" optional="show"/>
+                <field name="cash_flow" optional="hide" sum="Thu ròng sau chi phí"/>
+            </tree>
         </field>
     </record>
 
@@ -213,8 +237,12 @@
     <record id="action_edu_report_finance" model="ir.actions.act_window">
         <field name="name">Báo cáo tài chính</field>
         <field name="res_model">edu.report.finance</field>
-        <field name="view_mode">pivot,graph</field>
+        <field name="view_mode">pivot,graph,tree</field>
         <field name="context">{'search_default_this_year': 1}</field>
+    </record>
+    <record id="action_edu_finance_dashboard" model="ir.actions.client">
+        <field name="name">Tổng quan tài chính</field>
+        <field name="tag">edu_gvnn.finance_dashboard</field>
     </record>
 
     <!-- Báo cáo lương GV (phân tích buổi học) -->

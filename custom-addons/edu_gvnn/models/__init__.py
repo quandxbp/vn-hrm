@@ -9,6 +9,7 @@ from . import edu_session
 from . import session_billing_baseline
 from . import edu_session_attendee
 from . import edu_tuition_payment
+from . import tuition_collection_history
 from . import edu_payroll_period
 from . import edu_payroll_line
 from . import edu_other_expense
