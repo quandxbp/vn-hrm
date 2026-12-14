@@ -115,7 +115,7 @@ Người quản lý muốn biết đoạn 2–5 phút dạy/tương tác tốt n
   bấm lại khi đã xong/lỗi tạo lượt mới, đang chạy thì không tạo thêm. Tuần đã khóa vẫn dùng được (chỉ đọc video,
   không ghi buổi học/lương).
 
-## Tạo Video Highlight (addon 17.0.1.9.0, 14/12/2026 — chưa deploy)
+## Tạo Video Highlight (addon 17.0.1.9.0, production từ 14/12/2026)
 
 Cắt các đoạn nổi bật thành MP4 để quản lý tải về. Không dùng AI, không đổi nhận xét, buổi học hay lương.
 
@@ -131,7 +131,7 @@ Cắt các đoạn nổi bật thành MP4 để quản lý tải về. Không d�
 - Tải qua `/edu-highlight/clip/<id>`: chỉ quản lý đã đăng nhập, Odoo chuyển tiếp file và không giữ bản sao.
 - Bản worker cũ treo khi hai lượt gửi video chồng nhau (giữ khóa trong lúc chờ dữ liệu). Bản mới đã sửa.
 - **Thứ tự deploy bắt buộc:** worker .36 trước, upgrade `edu_review_shadow` sau, cuối cùng mới bật `cron_clips`.
-  Cron cài ở trạng thái tắt, khi tắt thì nút báo chưa bật và không xếp hàng.
+  Cron cài ở trạng thái tắt (.128 đã bật, .105 giữ tắt), khi tắt thì nút báo chưa bật và không xếp hàng.
 
 ## Đối chiếu học sinh: video – điểm danh – học sinh ngoài buổi (17.0.1.6.0, 01/12/2026)
 
