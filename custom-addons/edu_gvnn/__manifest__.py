@@ -19,6 +19,7 @@ Kế hoạch chi tiết: docs/GVNN_PLAN.md
         'data/public_schedule_tokens.xml',
         'views/teacher_views.xml',
         'views/public_schedule.xml',
+        'views/dev_site_badge.xml',
         'views/class_views.xml',
         'views/student_views.xml',
         'views/alert_report_views.xml',

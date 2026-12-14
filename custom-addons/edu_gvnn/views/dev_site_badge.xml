@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="dev_site_badge" name="Development site badge">
+        <t t-if="request and request.db and request.env['ir.config_parameter'].sudo().get_param('database.is_neutralized') in ('True', 'true', '1')">
+            <link t-if="ka_badge_in_head" rel="stylesheet" href="/edu_gvnn/static/src/css/dev_site_badge.css"/>
+            <span t-else="" class="ka-dev-site-badge" title="Development environment">SITE DEV</span>
+        </t>
+    </template>
+
+    <template id="dev_site_badge_web_layout" inherit_id="web.layout">
+        <xpath expr="//head" position="inside">
+            <t t-call="edu_gvnn.dev_site_badge">
+                <t t-set="ka_badge_in_head" t-value="True"/>
+            </t>
+        </xpath>
+        <xpath expr="//body" position="inside">
+            <t t-call="edu_gvnn.dev_site_badge"/>
+        </xpath>
+    </template>
+
+    <template id="dev_site_badge_public_schedule" inherit_id="edu_gvnn.public_weekly_schedule">
+        <xpath expr="//head" position="inside">
+            <t t-call="edu_gvnn.dev_site_badge">
+                <t t-set="ka_badge_in_head" t-value="True"/>
+            </t>
+        </xpath>
+        <xpath expr="//body" position="inside">
+            <t t-call="edu_gvnn.dev_site_badge"/>
+        </xpath>
+    </template>
+</odoo>

@@ -1,0 +1,22 @@
+.ka-dev-site-badge {
+    position: fixed;
+    inset-inline-end: max(12px, env(safe-area-inset-right));
+    inset-block-end: max(12px, env(safe-area-inset-bottom));
+    z-index: 1035;
+    padding: 5px 9px;
+    border: 1px solid #e4a727;
+    border-radius: 999px;
+    background: #fff1c2;
+    color: #633b09;
+    font: 750 11px/1.2 system-ui, sans-serif;
+    letter-spacing: .06em;
+    box-shadow: 0 2px 8px rgb(46 30 8 / 12%);
+    pointer-events: none;
+    user-select: none;
+}
+
+@media print {
+    .ka-dev-site-badge {
+        display: none;
+    }
+}
