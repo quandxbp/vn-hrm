@@ -1,0 +1,53 @@
+<odoo>
+    <record id="session_billing_suggestion" model="ir.ui.view">
+        <field name="name">edu.session.ai.billing.suggestion</field>
+        <field name="model">edu.session</field>
+        <field name="inherit_id" ref="edu_gvnn.view_edu_session_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@class='edu_session_adjustment_note']" position="before">
+                <div groups="edu_gvnn.group_edu_staff">
+                    <field name="ai_billing_ready" invisible="1"/>
+                    <field name="ai_billing_has_review" invisible="1"/>
+                    <field name="ai_billing_reduced" invisible="1"/>
+                    <field name="ai_billing_teacher_rate_missing" invisible="1" groups="edu_gvnn.group_edu_manager"/>
+                    <details class="edu_ai_billing_suggestion" invisible="not ai_billing_ready">
+                        <summary><i class="fa fa-lightbulb-o" aria-hidden="true"/> Gợi ý tính tiền từ AI</summary>
+                        <div class="edu_ai_billing_body">
+                            <field name="ai_billing_note" nolabel="1" readonly="1" class="edu_ai_billing_note"/>
+                            <div class="edu_ai_billing_row" invisible="session_type == 'testing'">
+                                <span>Học viên</span>
+                                <div><small>Hệ số gợi ý</small>
+                                    <field name="ai_billing_student_hours" nolabel="1" readonly="1" digits="[16, 1]" invisible="not ai_billing_reduced"/>
+                                    <field name="ai_billing_student_hours" nolabel="1" readonly="1" digits="[16, 4]" invisible="ai_billing_reduced"/>
+                                </div>
+                                <div groups="edu_gvnn.group_edu_manager">
+                                    <strong><field name="ai_billing_student_amount" nolabel="1" readonly="1"/></strong>
+                                    <small>Giảm <field name="ai_billing_student_reduction" nolabel="1" readonly="1"/> / HV có mặt</small>
+                                </div>
+                            </div>
+                            <div class="edu_ai_billing_row">
+                                <span>Giáo viên</span>
+                                <div><small>Hệ số gợi ý</small>
+                                    <field name="ai_billing_teacher_hours" nolabel="1" readonly="1" digits="[16, 1]" invisible="not ai_billing_reduced"/>
+                                    <field name="ai_billing_teacher_hours" nolabel="1" readonly="1" digits="[16, 4]" invisible="ai_billing_reduced"/>
+                                </div>
+                                <div groups="edu_gvnn.group_edu_manager">
+                                    <div invisible="ai_billing_teacher_rate_missing">
+                                        <strong><field name="ai_billing_teacher_amount" nolabel="1" readonly="1"/></strong>
+                                        <small>Giảm <field name="ai_billing_teacher_reduction" nolabel="1" readonly="1"/> / buổi</small>
+                                    </div>
+                                    <small invisible="not ai_billing_teacher_rate_missing">Chưa có đơn giá GV để gợi ý tiền.</small>
+                                </div>
+                            </div>
+                            <p>Tham khảo để nhập hệ số thực tế và lý do bên dưới. Khi giảm, hệ số làm tròn theo bước 0,1 và không vượt ban đầu. Không tự đổi tiền.</p>
+                            <small groups="edu_gvnn.group_edu_manager">Chênh lệch so với ban đầu; chỉ hoàn học phí nếu khoản đó đã thu.</small>
+                        </div>
+                    </details>
+                    <div class="edu_ai_billing_unavailable" invisible="ai_billing_ready or not ai_billing_has_review">
+                        <i class="fa fa-info-circle" aria-hidden="true"/> <field name="ai_billing_note" nolabel="1" readonly="1"/>
+                    </div>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

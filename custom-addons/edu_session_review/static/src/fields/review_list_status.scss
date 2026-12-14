@@ -1,0 +1,74 @@
+.edu_review_list_status {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    max-width: 100%;
+    padding: 5px 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: $o-gray-700;
+    background: $o-gray-100;
+    font-size: 12px;
+    line-height: 1.3;
+    text-align: start;
+    .edu_review_list_status_label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    small { font-size: 10px; }
+    &:hover { border-color: currentColor; }
+    &:focus-visible { outline: 2px solid $o-brand-primary; outline-offset: 2px; }
+    &.edu_review_list_status_success { color: darken($success, 20%); background: mix($success, $o-view-background-color, 10%); }
+    &.edu_review_list_status_warning { color: $o-gray-900; background: mix($warning, $o-view-background-color, 20%); border-color: rgba($warning, .6); }
+    &.edu_review_list_status_danger { color: darken($danger, 15%); background: mix($danger, $o-view-background-color, 9%); }
+}
+.edu_session_list_content .o_list_table {
+    th[data-name="ai_review_done"], td[name="ai_review_done"] { min-width: 136px; }
+}
+
+.edu_review_list_metrics {
+    display: inline-grid;
+    grid-template-columns: max-content max-content;
+    gap: 3px 6px;
+    align-items: center;
+    justify-items: start;
+    background: transparent;
+    padding: 2px 4px;
+    font-size: 11px;
+}
+.edu_review_session_value {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: $o-gray-100;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.edu_session_ai_review_list {
+    .edu_review_session_alerts {
+        display: grid;
+        gap: 5px;
+        min-width: 245px;
+    }
+    .edu_review_session_alert {
+        padding: 5px 8px;
+        border-radius: 5px;
+        background: $o-gray-100;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+
+        strong { display: block; }
+    }
+}
+.edu_review_session_alert_warning {
+    color: $o-gray-900;
+    background: mix($warning, $o-view-background-color, 20%);
+}
+.edu_review_session_alert_success {
+    color: darken($success, 22%);
+    background: mix($success, $o-view-background-color, 13%);
+}
+.edu_review_session_alert_danger {
+    color: darken($danger, 16%);
+    background: mix($danger, $o-view-background-color, 10%);
+}

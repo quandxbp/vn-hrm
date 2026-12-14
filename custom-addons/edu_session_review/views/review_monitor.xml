@@ -1,0 +1,78 @@
+<odoo>
+    <record id="review_monitor_tree" model="ir.ui.view">
+        <field name="name">edu.session.review.monitor.tree</field>
+        <field name="model">edu.session.review</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0" default_order="id desc" limit="40"
+                  decoration-danger="state == 'failed'" decoration-muted="state == 'cancelled'">
+                <header>
+                    <button name="action_retry_all" type="object" string="Retry All" icon="fa-repeat" display="always"
+                            groups="edu_gvnn.group_edu_manager"/>
+                    <button name="action_refresh_monitor" type="object" string="Cập nhật tiến độ" icon="fa-refresh" display="always"/>
+                </header>
+                <field name="id" string="Mã" width="65px"/>
+                <field name="create_date" string="Yêu cầu lúc"/>
+                <field name="week_id" optional="show"/>
+                <field name="session_date"/>
+                <field name="teacher_id"/>
+                <field name="session_id" optional="hide"/>
+                <field name="monitor_part_count"/>
+                <field name="state" widget="badge" decoration-success="state == 'done'"
+                       decoration-danger="state == 'failed'" decoration-info="state in ['queued','processing','analyzing']"/>
+                <field name="monitor_stage"/>
+                <field name="monitor_upload_percent" widget="progressbar" string="Chuẩn bị video"/>
+                <field name="monitor_retry_at"/>
+                <field name="monitor_message" string="Lỗi / Lý do chờ" width="360px"/>
+                <field name="last_error_type" optional="hide"/>
+                <field name="attempts" optional="hide"/>
+                <field name="analysis_started" optional="hide"/>
+                <field name="model_name" optional="hide"/>
+                <field name="finished_at" optional="hide"/>
+                <button name="get_formview_action" type="object" string="Chi tiết" icon="fa-external-link" class="btn-link"/>
+            </tree>
+        </field>
+    </record>
+    <record id="review_monitor_search" model="ir.ui.view">
+        <field name="name">edu.session.review.monitor.search</field>
+        <field name="model">edu.session.review</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="session_id"/><field name="teacher_id"/><field name="week_id"/>
+                <field name="session_date"/><field name="error" string="Nội dung lỗi"/>
+                <filter name="processing" string="Đang xử lý" domain="[('state','in',['queued','processing','analyzing'])]"/>
+                <filter name="failed" string="Lỗi" domain="[('state','=','failed')]"/>
+                <filter name="done" string="Đã có nhận xét" domain="[('state','=','done')]"/>
+                <filter name="cancelled" string="Đã hủy" domain="[('state','=','cancelled')]"/>
+                <separator/>
+                <filter name="retry_waiting" string="Chờ thử lại" domain="[('state','in',['queued','processing','analyzing']),('error','!=',False),('next_attempt','!=',False)]"/>
+                <separator/>
+                <filter name="requested_date" string="Ngày yêu cầu" date="create_date"/>
+                <group expand="0" string="Nhóm theo">
+                    <filter name="group_state" string="Trạng thái" context="{'group_by':'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_review_monitor" model="ir.actions.act_window">
+        <field name="name">Xử lý Drive → Nhận xét</field>
+        <field name="res_model">edu.session.review</field>
+        <field name="view_mode">tree,form</field>
+        <field name="view_id" ref="review_monitor_tree"/>
+        <field name="search_view_id" ref="review_monitor_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Chưa có yêu cầu phân tích AI.</p>
+            <p>Mỗi dòng là một lần phân tích, gồm cả lịch sử lỗi. Mở buổi học để yêu cầu nhận xét.
+               Tiến độ tải lên Gemini đạt 100% chưa có nghĩa phân tích đã hoàn tất.</p>
+        </field>
+    </record>
+    <record id="action_review_monitor_tree" model="ir.actions.act_window.view">
+        <field name="sequence" eval="1"/><field name="view_mode">tree</field>
+        <field name="view_id" ref="review_monitor_tree"/><field name="act_window_id" ref="action_review_monitor"/>
+    </record>
+    <record id="action_review_monitor_form" model="ir.actions.act_window.view">
+        <field name="sequence" eval="2"/><field name="view_mode">form</field>
+        <field name="view_id" ref="review_form"/><field name="act_window_id" ref="action_review_monitor"/>
+    </record>
+    <menuitem id="menu_review_monitor" name="Nhận xét AI" parent="edu_video.menu_video_processing_root"
+              action="action_review_monitor" sequence="20" groups="edu_gvnn.group_edu_manager"/>
+</odoo>

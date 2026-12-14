@@ -22,7 +22,7 @@ API = 'https://generativelanguage.googleapis.com'
 CHUNK = 8 * 1024 * 1024
 UPLOAD_CHUNK = 8 * 1024 * 1024
 UPLOAD_GRANULARITY = 8 * 1024 * 1024
-INFERENCE_TIMEOUT = 180
+INFERENCE_TIMEOUT = 240
 LOCK = 87425
 _logger = logging.getLogger(__name__)
 STAGE_LABELS = {'drive_metadata': 'đọc thông tin Drive', 'drive_download': 'tải video Drive',
@@ -37,10 +37,19 @@ STATES = [('queued', 'Chờ phân tích'), ('processing', 'Đang xử lý video'
 
 
 class ReviewError(Exception):
-    def __init__(self, message, retry=False, uncertain=False):
+    def __init__(self, message, retry=False, uncertain=False, http_status=0):
         super().__init__(message)
         self.retry = retry
+        self.http_status = http_status
         self.uncertain = uncertain
+
+
+class ReviewWait(ReviewError):
+    """A scheduling boundary, explicitly before sending an inference request."""
+
+    def __init__(self, until):
+        super().__init__('Chờ khung giờ phân tích ban đêm (giờ Việt Nam).')
+        self.until = until
 
 
 def transport_message(error, stage, uncertain=False):
@@ -228,19 +237,30 @@ class SessionReview(models.Model):
                     'code': status,
                     'status': provider_status or '',
                 }}
+            from .retry_policy import retry_seconds, daily_quota
+            delay = retry_seconds(response.headers, provider_error, fields.Datetime.now())
+            self._record_retry_metadata(status, delay, daily_quota(provider_error))
             response.close()
             message = ('Project của API key chưa đáp ứng điều kiện chạy Gemini Batch '
                        '(FAILED_PRECONDITION). Batch chỉ khả dụng ở Paid Tier; hãy bật Billing cho đúng project, '
                        'sau đó bấm “Gửi lại tác vụ nền”. Video đã tải lên được giữ tạm để không phải gửi lại.'
                        if stage == 'batch_submit' and status == 400 and provider_status == 'FAILED_PRECONDITION' else
-                       'Gemini tạm quá tải hoặc giới hạn truy cập (HTTP %s). Hệ thống sẽ chờ rồi thử lại trong giới hạn cho phép.' % status
-                       if status in (429, 500, 502, 503, 504) else
+                       'Gemini tạm quá tải hoặc dịch vụ chưa sẵn sàng (HTTP %s). Hệ thống sẽ chờ rồi thử lại trong giới hạn cho phép.' % status
+                       if status in (500, 502, 503, 504) else
+                       'Gemini giới hạn tần suất hoặc hạn mức (HTTP 429). Hệ thống sẽ chờ theo thời gian Google yêu cầu.'
+                       if status == 429 else
                        'Gemini từ chối dữ liệu tải video (HTTP %s). Kiểm tra phiên tải, kích thước phần và offset.' % status
                        if stage in ('upload_chunk', 'upload_query', 'upload_start') and status == 400 else
                        'Gemini HTTP %s. Kiểm tra API key, model, hạn mức và quyền dự án.' % status)
             raise ReviewError(message,
-                              retry=status in (429, 500, 502, 503, 504))
+                              retry=status in (429, 500, 502, 503, 504), http_status=status)
         return response
+
+    def _record_retry_metadata(self, status, delay, daily):
+        """Extension hook; no response contents or credentials are retained."""
+
+    def _retry_schedule(self, exc, attempts, retry):
+        return retry, fields.Datetime.now() + timedelta(minutes=2 ** attempts) if retry else False
 
     def _durations(self):
         return {part.number: part.duration for part in self.part_ids}
@@ -268,13 +288,14 @@ class SessionReview(models.Model):
 
     def _step(self):
         self.ensure_one()
+        self.session_id._check_week_unlocked()
         config = self._config()
         config._review_ready()
         if self.source_signature != self.session_id._review_signature():
             raise UserError('Các link Drive đã thay đổi. Hãy phân tích lại các video hiện tại.')
         if self.session_id.state == 'cancel':
             raise UserError('Buổi học đã nghỉ; không tiếp tục gửi video để phân tích.')
-        unknown = self.part_ids.filtered(lambda item: not item.total_bytes)[:1]
+        unknown = self.part_ids.filtered(lambda item: item._needs_metadata())[:1]
         if unknown:
             # Check the whole lesson's size before downloading/uploading any part.
             unknown._metadata()
@@ -293,6 +314,8 @@ class SessionReview(models.Model):
             return self._batch_step()
         if self.analysis_started:
             raise UserError('Yêu cầu Gemini trước chưa được xác nhận. Hãy tạo lần phân tích mới để tránh gửi lặp tự động.')
+        if not self._prepare_inference_sources():
+            return True
         self.analysis_started = True
         self._checkpoint()
         try:
@@ -307,6 +330,10 @@ class SessionReview(models.Model):
         self._apply_result(result)
         return True
 
+    def _prepare_inference_sources(self):
+        """Validate source accessibility before recording inference intent."""
+        return True
+
     def _analysis_payload(self):
         parts = [{'text': PROMPT}]
         if self.prompt_version == '2.1':
@@ -316,7 +343,7 @@ class SessionReview(models.Model):
             parts.extend([
                 {'text': 'Phần %s; thời lượng %s (%.3f giây). start/end dùng chuỗi MM:SS từ 00:00, '
                          'không vượt thời lượng này.' % (item.number, clock(math.floor(item.duration)), item.duration)},
-                {'fileData': {'fileUri': item.gemini_uri, 'mimeType': item.mime_type}},
+                {'fileData': item._analysis_file_data()},
             ])
         generation = {
             'temperature': 0.2, 'maxOutputTokens': 8192,
@@ -509,6 +536,16 @@ class SessionReview(models.Model):
                 review.sudo().write({'state': 'cancelled', 'cleanup_pending': True})
 
     @api.model
+    def _due_review_domain(self):
+        return [('state', 'in', ['queued', 'processing', 'analyzing']),
+                '|', ('session_id.week_id', '=', False), ('session_id.week_id.is_locked', '=', False),
+                '|', ('next_attempt', '=', False), ('next_attempt', '<=', fields.Datetime.now())]
+
+    @api.model
+    def _next_due_review(self):
+        return self.sudo().search(self._due_review_domain(), order='id', limit=1)
+
+    @api.model
     def _cron_process(self):
         config = self.env.ref('edu_video.config_default').sudo()
         # A clone/neutralized DB must never send data, even if a copied key exists.
@@ -529,8 +566,7 @@ class SessionReview(models.Model):
                     cleanup.cleanup_pending = True
                 cleanup.next_attempt = fields.Datetime.now() + timedelta(hours=1)
                 cleanup._checkpoint()
-            review = self.sudo().search([('state', 'in', ['queued', 'processing', 'analyzing']),
-                '|', ('next_attempt', '=', False), ('next_attempt', '<=', fields.Datetime.now())], order='id', limit=1)
+            review = self._next_due_review()
             if not review:
                 return
             self.env.cr.execute('SELECT pg_try_advisory_lock(%s, %s)', [LOCK, review.id])
@@ -543,13 +579,23 @@ class SessionReview(models.Model):
                     config.invalidate_recordset()
                     if review.state not in ('queued', 'processing', 'analyzing') or not config.review_enabled:
                         break
+                    try:
+                        review.session_id._check_week_unlocked()
+                    except UserError:
+                        break  # Do not fail/retry or reset an existing provider receipt.
                     if review._expired():
                         raise UserError('Tác vụ phân tích quá hạn. Hãy kiểm tra kết quả trên Gemini trước khi phân tích lại.')
                     progressed = review._step()
-                    review.write(dict({'attempts': 0, 'error': False}, **({'next_attempt': False} if progressed else {})))
+                    # A scheduler yield is not successful work and must not erase
+                    # failure counters/receipts (or retries could run forever).
+                    if not review.wait_reason:
+                        review.write(dict({'attempts': 0, 'error': False}, **({'next_attempt': False} if progressed else {})))
                     review._checkpoint()
                     if review.state == 'done' or not progressed:
                         break
+            except ReviewWait as exc:
+                review.write({'wait_reason': str(exc), 'next_attempt': exc.until})
+                review._checkpoint()
             except (ReviewError, requests.RequestException, UserError, ValueError, KeyError, TypeError, OSError) as exc:
                 retry = (isinstance(exc, requests.RequestException) or isinstance(exc, ReviewError) and exc.retry)
                 # An unconfirmed analysis POST can incur cost: do not repeat it automatically.
@@ -557,6 +603,7 @@ class SessionReview(models.Model):
                     review.execution_mode == 'batch' and bool(review.batch_token))
                 attempts = review.attempts + 1
                 retry = retry and attempts <= 3
+                retry, retry_at = review._retry_schedule(exc, attempts, retry)
                 kind = type(exc).__name__
                 stage = review.last_stage or ('inference' if review.analysis_started else 'file_processing')
                 _logger.warning('AI review %s failed stage=%s type=%s retry=%s', review.id, stage, kind, retry)
@@ -567,7 +614,7 @@ class SessionReview(models.Model):
                     'last_error_stage': stage,
                     'last_error_type': review.last_error_type if isinstance(exc, ReviewError) and review.last_error_type else kind,
                     'error': message, 'cleanup_pending': not retry,
-                    'next_attempt': fields.Datetime.now() + timedelta(minutes=2 ** attempts) if retry else False})
+                    'next_attempt': retry_at if retry else False})
                 review._checkpoint()
             finally:
                 self.env.cr.execute('SELECT pg_advisory_unlock(%s, %s)', [LOCK, review.id])
@@ -589,6 +636,8 @@ class SessionReview(models.Model):
             if not self.env.cr.fetchone()[0]:
                 continue
             if review.state in ('queued', 'processing', 'analyzing'):
+                if not review._expired():
+                    continue
                 review.write({'state': 'failed', 'error': 'Tác vụ quá 24 giờ; hãy phân tích lại.', 'cleanup_pending': True})
             if review._config().review_api_key:
                 try:
@@ -648,6 +697,14 @@ class ReviewPart(models.Model):
             raise UserError('File tạm nhận xét AI không hợp lệ.')
         return path
 
+    def _needs_metadata(self):
+        self.ensure_one()
+        return not self.total_bytes
+
+    def _analysis_file_data(self):
+        self.ensure_one()
+        return {'fileUri': self.gemini_uri, 'mimeType': self.mime_type}
+
     def _remove_local(self):
         self._path().unlink(missing_ok=True)
 
@@ -666,6 +723,7 @@ class ReviewPart(models.Model):
         if response.status_code not in (200, 206):
             status = response.status_code
             response.close()
+            self.review_id.last_error_type = 'HTTP_%s' % status
             raise ReviewError('Không tải được video Drive (HTTP %s).' % status, status in (429, 500, 502, 503))
         return response
 
@@ -795,7 +853,7 @@ class ReviewPart(models.Model):
         final = offset + len(chunk) == total
         with review._gemini('POST', suffix, data=chunk, extra_headers={
                 'X-Goog-Upload-Offset': str(offset), 'X-Goog-Upload-Command': 'upload, finalize' if final else 'upload',
-                'Content-Type': self.mime_type}, request_timeout=(10, 90)) as response:
+                'Content-Type': self.mime_type}, request_timeout=(10, 120)) as response:
             if final:
                 self._accept_file(response.json())
         return True

@@ -57,11 +57,11 @@ class TestPrivateTeacherReview(TransactionCase):
         self.teacher.active=False
         self.assertEqual(self.page._teacher_session_review('x'*43,self.session.id)[0],403)
 
-    def test_latest_pending_and_failed_reviews_hide_internal_errors(self):
+    def test_latest_pending_and_failed_reviews_keep_completed_result_visible(self):
         latest=self.review.copy({'state':'analyzing','error':'INTERNAL_SECRET_SENTINEL'})
         status,data=self.page._teacher_session_review(self.teacher.schedule_edit_token,self.session.id)
-        self.assertEqual(data['state'],'analyzing')
-        self.assertNotIn('report',data)
+        self.assertEqual(data['state'],'done')
+        self.assertEqual(data['report']['score_total'],7.5)
         latest.state='failed'
         self.assertNotIn('INTERNAL_SECRET_SENTINEL',json.dumps(self.page._teacher_session_review(self.teacher.schedule_edit_token,self.session.id)))
 
@@ -79,6 +79,24 @@ class TestPrivateTeacherReview(TransactionCase):
         status,data=self.page._teacher_session_review(self.teacher.schedule_edit_token,self.session.id)
         self.assertEqual(status,200)
         self.assertTrue(data['stale'])
+
+    def test_schedule_exposes_only_current_short_teaching_note(self):
+        self.session.write({'state': 'done', 'time_start': 17, 'time_end': 17.5})
+        for planned, actual, severity, threshold in ((30, 19.5, 'danger', 20), (30, 20, 'warning', 25),
+                                                     (30, 25, '', None), (60, 44.5, 'danger', 45),
+                                                     (60, 45, 'warning', 50), (60, 50, '', None)):
+            self.session.time_end = 17 + planned / 60
+            self.review.teaching_minutes = actual
+            for editor in (None, self.teacher):
+                row = self.page._get_values(self.teacher.name, str(self.week.number), editor=editor)['rows'][0]
+                self.assertEqual(row['teaching_note_severity'], severity)
+                if threshold:
+                    self.assertIn('Teaching under %s min' % threshold, row['teaching_note'])
+                else:
+                    self.assertFalse(row['teaching_note'])
+        self.review.teaching_minutes = 49
+        self.session.google_drive_url = 'https://drive.google.com/file/d/portal_review_changed/view'
+        self.assertFalse(self.page._get_values(self.teacher.name, str(self.week.number))['rows'][0]['teaching_note'])
 
     def test_no_report_does_not_queue_an_analysis(self):
         self.review.unlink()

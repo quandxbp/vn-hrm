@@ -1,0 +1,66 @@
+.o_field_edu_review_highlights {
+    display: block;
+    width: 100%;
+}
+.edu_review_highlights {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 4px 0 22px;
+
+    .edu_review_highlight {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 9px;
+        min-width: 0;
+        padding: 20px;
+        border: 1px solid rgba($o-brand-primary, .18);
+        border-radius: 12px;
+        background: mix($o-brand-primary, $o-view-background-color, 4%);
+        color: $o-gray-800;
+        text-align: start;
+        cursor: pointer;
+        transition: border-color .15s, box-shadow .15s;
+        &:hover { border-color: rgba($o-brand-primary, .5); }
+        &:focus-visible { outline: 2px solid $o-brand-primary; outline-offset: 3px; }
+    }
+    .edu_review_highlight_score { background: mix($o-brand-primary, $o-view-background-color, 8%); }
+    .edu_review_highlight_top { display: flex; align-items: center; gap: 10px; width: 100%; color: $o-brand-primary; }
+    .edu_review_highlight_icon { font-size: 19px; }
+    .edu_review_highlight_label { font-size: 11px; font-weight: 600; letter-spacing: .5px; }
+    .edu_review_highlight_value { font-size: 28px; line-height: 1.3; overflow-wrap: anywhere; }
+    .edu_review_highlight_caption { color: $o-gray-600; font-size: 12px; }
+    .edu_review_highlight_ratio { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: auto; font-size: 12px; color: $o-brand-primary; }
+    .edu_review_highlight_track { flex: 1; min-width: 0; height: 5px; background: rgba($o-brand-primary, .12); border-radius: 8px; overflow: hidden;
+        > span { display: block; height: 100%; background: $o-brand-primary; border-radius: inherit; }
+    }
+    .edu_review_highlight_tag { margin-top: auto; padding: 3px 8px; border-radius: 5px; background: rgba($o-brand-primary, .09); color: $o-brand-primary; font-size: 11px; }
+    .edu_review_highlight_alert {
+        border-color: rgba($warning, .6);
+        background: mix($warning, $o-view-background-color, 10%);
+        &:hover { border-color: $warning; }
+    }
+    .edu_review_highlight_danger {
+        border-color: rgba($danger, .6);
+        background: mix($danger, $o-view-background-color, 10%);
+        &:hover { border-color: $danger; }
+        .edu_review_highlight_warning {
+            border-color: rgba($danger, .35);
+            color: darken($danger, 15%);
+        }
+    }
+    .edu_review_highlight_warning {
+        padding-top: 9px;
+        border-top: 1px solid rgba($warning, .3);
+        color: $o-gray-800;
+        font-size: 12px;
+        line-height: 1.6;
+    }
+    @media (max-width: 575px) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        .edu_review_highlight { padding: 16px; }
+        .edu_review_highlight_value { font-size: 25px; }
+    }
+}

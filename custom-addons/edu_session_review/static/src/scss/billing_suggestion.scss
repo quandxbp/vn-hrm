@@ -1,0 +1,26 @@
+.edu_session_form {
+    .edu_ai_billing_suggestion {
+        margin-top: 14px; border: 1px solid rgba($o-brand-primary, .18); border-radius: 7px;
+        summary { cursor: pointer; padding: 10px 12px; color: $o-brand-primary; font-size: 12px; font-weight: 500; }
+        .o_field_widget { width: auto; margin: 0; font-size: inherit; }
+    }
+    .edu_ai_billing_body {
+        padding: 0 12px 12px;
+        .edu_ai_billing_note { display: block; color: $o-gray-600; font-size: 11px; margin-bottom: 8px; }
+        p { font-size: 11px; color: $o-gray-600; margin: 10px 0 4px; }
+        > small { font-size: 10px; color: $o-gray-500; }
+    }
+    .edu_ai_billing_row {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+        padding: 10px 0; border-bottom: 1px solid $o-gray-200;
+        > span { min-width: 65px; font-size: 12px; }
+        > div { min-width: 0; }
+        > div:last-child { margin-left: auto; text-align: right; }
+        small { display: block; font-size: 10px; color: $o-gray-600; }
+        strong { color: $o-brand-primary; font-size: 13px; font-weight: 600; }
+    }
+    .edu_ai_billing_unavailable {
+        margin-top: 12px; font-size: 11px; color: $o-gray-500;
+        .o_field_widget { width: auto; margin: 0; }
+    }
+}

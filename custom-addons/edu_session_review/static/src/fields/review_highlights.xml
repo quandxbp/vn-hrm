@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="edu_session_review.ReviewHighlights">
+        <section class="edu_review_highlights" t-ref="root" aria-label="Chỉ số nhận xét AI">
+            <button type="button" class="edu_review_highlight edu_review_highlight_time"
+                    t-att-class="{'edu_review_highlight_alert': data.ai_review_duration_severity === 'warning', 'edu_review_highlight_danger': data.ai_review_duration_severity === 'danger'}"
+                    t-on-click="openReviewTab" title="Xem thời gian giảng dạy trong tab Nhận xét AI">
+                <span class="edu_review_highlight_top">
+                    <span class="edu_review_highlight_icon fa fa-clock-o" aria-hidden="true"/>
+                    <span class="edu_review_highlight_label">GIẢNG DẠY / TỔNG VIDEO</span>
+                    <i class="fa fa-angle-right ms-auto" aria-hidden="true"/>
+                </span>
+                <strong class="edu_review_highlight_value" t-esc="data[props.name] || 'Chưa đủ dữ liệu'"/>
+                <span class="edu_review_highlight_caption">Phút:giây · Ước lượng từ video buổi học</span>
+                <span t-if="data.ai_review_sufficient_data" class="edu_review_highlight_ratio">
+                    <span class="edu_review_highlight_track" role="progressbar" aria-label="Tỷ lệ thời gian giảng dạy"
+                          aria-valuemin="0" aria-valuemax="100" t-att-aria-valuenow="percent">
+                        <span t-att-style="'width: ' + percent + '%'"/>
+                    </span>
+                    <span t-esc="percentLabel"/>
+                </span>
+                <span t-if="data.ai_review_duration_warning" class="edu_review_highlight_warning">
+                    <i class="fa fa-exclamation-triangle me-1" aria-hidden="true"/>
+                    <t t-esc="data.ai_review_duration_warning"/>
+                </span>
+            </button>
+            <button type="button" class="edu_review_highlight edu_review_highlight_score"
+                    t-on-click="openReviewTab" title="Xem điểm và nhận xét chi tiết trong tab Nhận xét AI">
+                <span class="edu_review_highlight_top">
+                    <span class="edu_review_highlight_icon fa fa-star-o" aria-hidden="true"/>
+                    <span class="edu_review_highlight_label">ĐIỂM CHẤT LƯỢNG</span>
+                    <i class="fa fa-angle-right ms-auto" aria-hidden="true"/>
+                </span>
+                <strong class="edu_review_highlight_value" t-esc="data.ai_review_score || 'Chưa có điểm'"/>
+                <span class="edu_review_highlight_caption">Nội dung · Hướng dẫn · Tương tác · Tổ chức</span>
+                <span class="edu_review_highlight_tag"><i class="fa fa-magic me-1" aria-hidden="true"/>AI đánh giá</span>
+            </button>
+        </section>
+    </t>
+</templates>

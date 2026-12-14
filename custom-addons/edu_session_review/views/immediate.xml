@@ -1,0 +1,54 @@
+<odoo>
+    <record id="review_now_wizard_form" model="ir.ui.view">
+        <field name="name">edu.session.review.now.wizard.form</field>
+        <field name="model">edu.session.review.now.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Phân tích ngay">
+                <group>
+                    <field name="session_id" options="{'no_open': True}"/>
+                    <field name="model_name"/>
+                    <field name="has_result" invisible="1"/>
+                </group>
+                <div class="alert alert-info" role="status">
+                    Ưu tiên riêng buổi học này ngoài khung giờ ban đêm. Các buổi khác giữ lịch cũ.
+                    Tác vụ bắt đầu khi worker rảnh, vẫn tuân thủ hạn mức và khoảng nghỉ giữa các lượt gửi Google.
+                </div>
+                <p invisible="not has_result">Kết quả hiện có được giữ lại. Nếu tạo lượt phân tích mới, model được chọn chỉ áp dụng cho lượt này.</p>
+                <p class="text-muted">Khi gặp lỗi, hệ thống quay về lịch xử lý bình thường. Không tự gửi lại yêu cầu đã mất phản hồi.</p>
+                <footer>
+                    <button name="action_confirm" type="object" string="Phân tích ngay" class="btn-primary" icon="fa-bolt"/>
+                    <button string="Đóng" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="session_review_immediate" model="ir.ui.view">
+        <field name="name">edu.session.review.immediate</field>
+        <field name="model">edu.session</field>
+        <field name="inherit_id" ref="edu_session_review.session_review_page"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('edu_session_review_actions')]" position="inside">
+                <button name="action_analyze_now" type="object" string="Phân tích ngay" icon="fa-bolt"
+                    class="btn-secondary" groups="edu_gvnn.group_edu_manager" invisible="state == 'cancel' or week_locked"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="review_immediate_form" model="ir.ui.view">
+        <field name="name">edu.session.review.immediate.form</field>
+        <field name="model">edu.session.review</field>
+        <field name="inherit_id" ref="edu_session_review.review_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_cancel']" position="before">
+                <button name="action_analyze_now" type="object" string="Phân tích ngay" icon="fa-bolt"
+                    class="btn-primary" groups="edu_gvnn.group_edu_manager"/>
+            </xpath>
+            <xpath expr="//sheet/group[1]" position="before">
+                <field name="immediate_active" invisible="1"/>
+                <div class="alert alert-info" role="status" invisible="not immediate_active">
+                    <i class="fa fa-bolt me-1" aria-hidden="true"/> Buổi học này đang được ưu tiên phân tích ngoài khung giờ ban đêm.
+                    Hệ thống vẫn chờ worker rảnh và hạn mức Google.
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

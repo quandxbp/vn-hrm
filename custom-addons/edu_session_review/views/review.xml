@@ -1,11 +1,50 @@
 <odoo>
+    <record id="view_session_ai_review_tree" model="ir.ui.view">
+        <field name="name">edu.session.ai.review.tree</field>
+        <field name="model">edu.session</field>
+        <field name="priority">90</field>
+        <field name="groups_id" eval="[(4, ref('edu_gvnn.group_edu_manager'))]"/>
+        <field name="arch" type="xml">
+            <tree class="edu_list edu_session_ai_review_list" js_class="edu_session_list"
+                  create="0" edit="0" delete="0" duplicate="0" expand="1"
+                  default_order="week_id asc,date asc,time_start desc,id desc" decoration-muted="state == 'cancel'">
+                <field name="session_type" column_invisible="1"/>
+                <field name="student_badge_data" column_invisible="1"/>
+                <field name="week_id" width="124px" widget="edu_session_week"/>
+                <field name="date" width="104px" widget="edu_weekday_date_badge"/>
+                <field name="weekday" width="64px" widget="edu_weekday_badge"/>
+                <field name="teacher_id" width="136px" widget="edu_teacher_badge" options="{'no_open': True}"/>
+                <field name="time_start" width="160px" widget="edu_session_time_range" string="Thời gian" readonly="1"/>
+                <field name="time_end" column_invisible="1"/>
+                <field name="attendee_ids" width="220px" widget="edu_session_students" string="Danh sách học viên" readonly="1"/>
+                <field name="state" width="112px" widget="edu_session_state_toggle" readonly="1"/>
+                <field name="ai_review_list_details" width="146px" string="TG Giảng dạy"
+                       widget="edu_session_review_details" options="{'kind': 'time'}"/>
+                <field name="ai_review_list_details" width="78px" string="Điểm"
+                       widget="edu_session_review_details" options="{'kind': 'score'}"/>
+                <field name="ai_review_list_details" width="310px" string="Cảnh báo"
+                       widget="edu_session_review_details" options="{'kind': 'alerts'}"/>
+            </tree>
+        </field>
+    </record>
+    <record id="action_session_ai_review_list" model="ir.actions.act_window">
+        <field name="name">Buổi học</field>
+        <field name="res_model">edu.session</field>
+        <field name="view_mode">tree,form</field>
+        <field name="view_id" ref="view_session_ai_review_tree"/>
+        <field name="search_view_id" ref="edu_gvnn.view_edu_session_search"/>
+        <field name="context">{'search_default_group_week': 1, 'edu_session_tab': 'review'}</field>
+    </record>
+
     <record id="session_tree_review_done" model="ir.ui.view">
         <field name="name">edu.session.tree.review.done</field>
         <field name="model">edu.session</field>
         <field name="inherit_id" ref="edu_gvnn.view_edu_session_tree"/>
         <field name="arch" type="xml">
             <xpath expr="//tree/button[@name='get_formview_action']" position="before">
-                <field name="ai_review_done" readonly="1" optional="show" groups="edu_gvnn.group_edu_manager"/>
+                <field name="ai_review_list_status" column_invisible="1" groups="edu_gvnn.group_edu_manager"/>
+                <field name="ai_review_list_metrics" column_invisible="1" groups="edu_gvnn.group_edu_manager"/>
+                <field name="ai_review_done" string="Nhận xét" widget="edu_review_list_status" width="168px" readonly="1" optional="show" groups="edu_gvnn.group_edu_manager"/>
             </xpath>
         </field>
     </record>
@@ -15,7 +54,8 @@
         <field name="inherit_id" ref="edu_gvnn.view_edu_session_video_tree"/>
         <field name="arch" type="xml">
             <xpath expr="//tree/button[@name='get_formview_action']" position="before">
-                <field name="ai_review_done" readonly="1" optional="show" groups="edu_gvnn.group_edu_manager"/>
+                <field name="ai_review_list_status" column_invisible="1" groups="edu_gvnn.group_edu_manager"/>
+                <field name="ai_review_done" string="Nhận xét" widget="edu_review_list_status" width="154px" readonly="1" optional="show" groups="edu_gvnn.group_edu_manager"/>
             </xpath>
         </field>
     </record>
@@ -58,11 +98,23 @@
                     </div>
                     <div class="alert alert-danger" invisible="not error or state != 'failed'"><field name="error" nolabel="1"/></div>
                     <div class="alert alert-warning" invisible="not error or state == 'failed'"><strong>Đang chờ thử lại: </strong><field name="error" nolabel="1"/></div>
+                    <div class="alert alert-info" invisible="not wait_reason or state in ['done','failed','cancelled']">
+                        <field name="wait_reason" nolabel="1"/><field name="next_attempt"/>
+                    </div>
                     <group invisible="not error"><field name="last_error_stage"/><field name="last_error_type"/><field name="next_attempt"/></group>
                     <div class="alert alert-info" invisible="state in ['done','failed','cancelled']">
                         Đang xử lý video và tạo báo cáo. Bạn có thể quay lại buổi học trong lúc chờ.
                     </div>
                     <field name="sufficient_data" invisible="1"/><field name="score_available" invisible="1"/>
+                    <field name="teaching_duration_severity" invisible="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="teaching_duration_severity != 'warning'">
+                        <i class="fa fa-exclamation-triangle me-2" aria-hidden="true"/>
+                        <field name="teaching_duration_warning" nolabel="1"/>
+                    </div>
+                    <div class="alert alert-danger" role="alert" invisible="teaching_duration_severity != 'danger'">
+                        <i class="fa fa-exclamation-triangle me-2" aria-hidden="true"/>
+                        <field name="teaching_duration_warning" nolabel="1"/>
+                    </div>
                     <field name="student_report_available" invisible="1"/>
                     <div invisible="state != 'done'">
                         <div class="edu_review_metrics">
@@ -122,7 +174,7 @@
                         </page>
                         <page string="Video nguồn">
                             <field name="part_ids" nolabel="1">
-                                <tree create="0" delete="0"><field name="number"/><field name="source_url" widget="url"/><field name="state"/><field name="upload_percent" widget="progressbar"/><field name="duration"/></tree>
+                                <tree create="0" delete="0"><field name="number"/><field name="input_source"/><field name="source_url" string="Drive gốc" widget="url" optional="hide"/><field name="youtube_source_url" widget="url" optional="show"/><field name="state"/><field name="upload_percent" widget="progressbar" invisible="input_source == 'youtube'"/><field name="duration"/><field name="source_note" optional="show"/></tree>
                             </field>
                         </page>
                         <page string="Thông tin phân tích">
@@ -141,6 +193,16 @@
         <field name="name">edu.session.ai.review</field><field name="model">edu.session</field>
         <field name="inherit_id" ref="edu_gvnn.view_edu_session_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="before">
+                <div groups="edu_gvnn.group_edu_manager"
+                     invisible="not ai_review_id or ai_review_state != 'done' or not ai_review_current">
+                    <field name="ai_review_teaching_percent" invisible="1"/>
+                    <field name="ai_review_sufficient_data" invisible="1"/>
+                    <field name="ai_review_duration_warning" invisible="1"/>
+                    <field name="ai_review_duration_severity" invisible="1"/>
+                    <field name="ai_review_time" widget="edu_review_highlights" nolabel="1" readonly="1"/>
+                </div>
+            </xpath>
             <xpath expr="//notebook" position="inside">
                 <page name="ai_review" string="Nhận xét AI" groups="edu_gvnn.group_edu_manager">
                     <field name="ai_review_id" invisible="1"/><field name="ai_review_current" invisible="1"/>
@@ -158,10 +220,10 @@
                                 <button name="action_open_ai_review" type="object" string="Mở chi tiết" icon="fa-external-link"
                                         class="btn-primary" invisible="not ai_review_id"/>
                                 <button name="action_analyze_lesson" type="object" string="Phân tích buổi học" icon="fa-magic"
-                                        class="btn-primary" invisible="ai_review_id or state == 'cancel'"
+                                        class="btn-primary" invisible="ai_review_id or state == 'cancel' or week_locked"
                                         help="Gửi video Drive của buổi học đến Gemini để tạo nhận xét."/>
                                 <button name="action_analyze_lesson" type="object" string="Phân tích lại" icon="fa-refresh"
-                                        class="btn-outline-secondary" invisible="not ai_review_id or state == 'cancel' or ai_review_state in ['queued','processing','analyzing']"
+                                        class="btn-outline-secondary" invisible="not ai_review_id or state == 'cancel' or week_locked or ai_review_state in ['queued','processing','analyzing']"
                                         help="Tạo một lần đánh giá mới từ các video Drive hiện tại."/>
                             </div>
                         </div>
@@ -200,6 +262,14 @@
                                 <small>Nội dung · Hướng dẫn · Tương tác · Tổ chức</small>
                             </div>
                         </div>
+                        <div class="alert alert-warning" role="alert" invisible="ai_review_duration_severity != 'warning'">
+                            <i class="fa fa-exclamation-triangle me-2" aria-hidden="true"/>
+                            <field name="ai_review_duration_warning" nolabel="1"/>
+                        </div>
+                        <div class="alert alert-danger" role="alert" invisible="ai_review_duration_severity != 'danger'">
+                            <i class="fa fa-exclamation-triangle me-2" aria-hidden="true"/>
+                            <field name="ai_review_duration_warning" nolabel="1"/>
+                        </div>
                         <div class="edu_session_review_summary" invisible="ai_review_state != 'done' or not ai_review_summary">
                             <h4>Nhận xét tổng quát</h4>
                             <field name="ai_review_summary" nolabel="1" class="edu_session_review_prose"/>
@@ -230,26 +300,34 @@
         <field name="name">edu.video.config.review</field><field name="model">edu.video.config</field>
         <field name="inherit_id" ref="edu_video.view_config_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//sheet" position="inside">
-                <separator string="Nhận xét AI buổi học — Gemini"/>
-                <div class="alert alert-info" role="status">
-                    Khi bật phân tích, video Drive được gửi đến Google Gemini để tạo nhận xét nội bộ.
-                    Không cần đăng công khai video. API key Gemini độc lập với OAuth Drive/YouTube.
-                    Chỉ các link mới/thay đổi được tự xếp hàng; không tự phân tích các video cũ.
-                </div>
-                <div class="alert alert-warning" role="alert">
-                    Chế độ Batch cần project API key thuộc Gemini Paid Tier và đã bật Billing.
-                    Nếu Google báo FAILED_PRECONDITION, hãy bật Billing cho đúng project rồi gửi lại chính tác vụ cũ.
-                </div>
-                <group>
-                    <group><field name="review_key_input" password="True" placeholder="Nhập key để thay; để trống giữ key hiện có"/>
-                        <field name="review_key_set"/><field name="review_model"/><field name="review_execution"/>
-                        <button name="action_test_review_connection" type="object" string="Kiểm tra kết nối Gemini"/>
-                        <button name="action_clear_review_key" type="object" string="Xóa API key Gemini" confirm="Tắt phân tích và xóa key đã lưu?"/>
-                    </group>
-                    <group><field name="review_enabled"/><field name="review_auto"/>
-                        <field name="review_max_mb"/><field name="review_max_minutes"/></group>
-                </group>
+            <xpath expr="//details[@name='google_credentials']" position="before">
+                <section name="lesson_review" class="edu_google_region">
+                    <div class="edu_google_section_heading"><h2>03 · Nhận xét AI</h2><p>Đọc video từ Drive và tạo nhận xét, không cần đăng YouTube trước.</p></div>
+                    <div class="edu_google_grid">
+                        <section class="edu_google_card">
+                            <div class="edu_google_card_heading"><i class="fa fa-magic" aria-hidden="true"/><div><h3>Key &amp; model Gemini dùng chung</h3><p>Cấu hình một lần cho tất cả buổi học, độc lập với tài khoản đăng YouTube.</p></div></div>
+                            <group><field name="review_key_set" readonly="1"/><field name="review_key_input" password="True" placeholder="Nhập key mới; để trống giữ key đã lưu"/><field name="review_model" invisible="1"/><field name="review_model_choice" required="1"/><field name="review_execution"/></group>
+                            <div class="edu_google_actions">
+                                <button name="action_refresh_review_models" type="object" string="Cập nhật danh sách model" icon="fa-refresh" class="btn-secondary"/>
+                                <button name="action_test_review_connection" type="object" string="Kiểm tra key &amp; model" icon="fa-plug" class="btn-secondary"/>
+                            </div>
+                            <p class="edu_google_hint"><field name="review_models_status" nolabel="1" readonly="1"/></p>
+                            <group invisible="not review_models_updated_at"><field name="review_models_updated_at" readonly="1"/></group>
+                            <field name="review_model_missing" invisible="1"/>
+                            <div class="edu_google_note" invisible="not review_model_missing" role="status">Model đang cấu hình không có trong danh sách mới. Hệ thống giữ nguyên lựa chọn; bạn có thể chọn model khác để kiểm tra.</div>
+                            <p class="edu_google_hint">Hai nút chỉ đọc thông tin từ Google, không gửi video phân tích. Model mới áp dụng khi tạo hoặc xác nhận thử lại báo cáo; các yêu cầu đã gửi không tự đổi model. Thuê bao Gemini Pro và hạn mức API được quản lý riêng.</p>
+                            <div class="edu_google_note" invisible="review_execution != 'batch'" role="status">Batch cần Gemini Paid Tier và Billing. Chọn Xử lý trực tiếp để tiếp tục dùng chế độ tuần tự hiện tại.</div>
+                            <details class="edu_google_details"><summary>Quản lý API key</summary><p>Xóa key sẽ tắt phân tích Gemini.</p><div class="edu_google_actions"><button name="action_clear_review_key" type="object" string="Xóa API key Gemini" class="btn-outline-danger" confirm="Tắt phân tích và xóa key đã lưu?"/></div></details>
+                        </section>
+                        <section class="edu_google_card">
+                            <div class="edu_google_card_heading"><i class="fa fa-sliders" aria-hidden="true"/><div><h3>Tạo nhận xét buổi học</h3><p>Thiết lập cách nhận yêu cầu và giới hạn video.</p></div></div>
+                            <group><field name="review_enabled" widget="boolean_toggle"/><field name="review_auto"/><field name="review_max_mb"/><field name="review_max_minutes"/></group>
+                            <p class="edu_google_hint">Tự phân tích chỉ xếp hàng link mới hoặc vừa thay đổi. Các video cũ không được gửi lại tự động.</p>
+                        </section>
+                    </div>
+                    <div class="edu_google_note"><i class="fa fa-info-circle" aria-hidden="true"/><span>Nhận xét cần quyền đọc Drive còn hiệu lực. Video được gửi đến Google Gemini để tạo báo cáo nội bộ; không cần đăng YouTube trước.</span></div>
+                    <div name="review_recovery_slot" class="mt-3"/>
+                </section>
             </xpath>
         </field>
     </record>

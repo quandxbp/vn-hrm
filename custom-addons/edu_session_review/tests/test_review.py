@@ -46,10 +46,33 @@ def report_v2():
 
 @tagged('post_install', '-at_install')
 class TestSessionReview(TransactionCase):
+    @patch('odoo.addons.edu_session_review.models.review.requests.request')
+    def test_week_lock_preserves_queued_review_and_blocks_active_analysis(self, request):
+        week = self.env['edu.week'].create({'number': 87002,
+            'date_from': '2051-02-01', 'date_to': '2051-02-07'})
+        self.session.week_id = week
+        self.review.state = 'analyzing'
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            week.action_lock()
+        self.assertFalse(week.is_locked)
+        self.review.state = 'queued'
+        week.action_lock()
+        self.env['edu.session.review']._cron_process()
+        self.assertEqual(self.review.state, 'queued')
+        self.assertFalse(self.review.analysis_started)
+        with self.assertRaises(UserError):
+            self.session._queue_ai_review()
+        with self.assertRaises(UserError):
+            self.review._step()
+        request.assert_not_called()
+        week.action_unlock()
+        self.assertEqual(self.session._queue_ai_review(), self.review)
+
     def setUp(self):
         super().setUp()
         self.config = self.env.ref('edu_video.config_default').sudo()
         self.config.write({'auto_upload': False, 'processing_enabled': False, 'review_enabled': True,
+            'review_off_peak_only': False,
             'review_auto': False, 'review_execution': 'sync', 'review_api_key': 'fake-key', 'drive_state': 'connected', 'refresh_token': 'fake-drive'})
         teacher = self.env['edu.teacher'].create({'name': 'Review Test Teacher'})
         self.session = self.env['edu.session'].create({'date': '2051-02-01', 'teacher_id': teacher.id,
@@ -358,7 +381,7 @@ class TestSessionReview(TransactionCase):
             response(headers={'X-Goog-Upload-Status': 'active', 'X-Goog-Upload-Size-Received': '0'}), response()]) as call:
             self.part._upload()
         self.assertEqual(len(call.call_args.kwargs['data']), UPLOAD_CHUNK)
-        self.assertEqual(call.call_args.kwargs['request_timeout'], (10, 90))
+        self.assertEqual(call.call_args.kwargs['request_timeout'], (10, 120))
         self.assertEqual(call.call_args.kwargs['extra_headers']['X-Goog-Upload-Offset'], '0')
         self.assertEqual(self.part.state, 'upload')
 

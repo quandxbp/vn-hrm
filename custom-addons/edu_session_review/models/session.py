@@ -4,6 +4,39 @@ import json
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.addons.edu_video.models.job import parse_drive_url
+from .report import clock
+
+
+def student_review_alerts(report):
+    """Pick warning entries from the student report already saved with each review."""
+    headings = (
+        'Có bằng chứng tham gia',
+        'CẢNH BÁO: Chưa thấy học sinh trong bản ghi',
+        'Chưa xác định được tình trạng tham gia',
+    )
+    lines = (report or '').splitlines()
+    alerts = []
+    student, observed_at = '', ''
+    for index, line in enumerate(lines):
+        if line.startswith(headings):
+            student = lines[index - 1] if index else ''
+            observed_at = ''
+        if line.startswith('Mốc xuất hiện/join: Phần '):
+            observed_at = line.split(': ', 1)[1]
+        if line.startswith(('CẢNH BÁO: ', 'CẦN XÁC NHẬN: ')):
+            tone = 'warning' if line.startswith('CẢNH BÁO: ') else 'muted'
+            message = line.split(': ', 1)[1]
+            if message.startswith('Vào trễ') and observed_at:
+                message += '\nMốc xuất hiện: ' + observed_at
+            if message.startswith('Dấu hiệu gián đoạn'):
+                for detail in lines[index + 1:]:
+                    if not detail or detail.startswith(('CẢNH BÁO: ', 'CẦN XÁC NHẬN: ')):
+                        break
+                    message += '\n' + detail
+                    if detail.startswith('Phần '):
+                        break
+            alerts.append({'tone': tone, 'message': message, 'student': student})
+    return sorted(alerts, key=lambda alert: alert['tone'] == 'muted')
 
 
 class SessionReviewLink(models.Model):
@@ -21,8 +54,102 @@ class SessionReviewLink(models.Model):
     ai_review_summary = fields.Text(related='ai_review_id.summary', groups='edu_gvnn.group_edu_manager')
     ai_review_score = fields.Char(related='ai_review_id.score_display', groups='edu_gvnn.group_edu_manager')
     ai_review_time = fields.Char(related='ai_review_id.time_display', groups='edu_gvnn.group_edu_manager')
+    ai_review_teaching_percent = fields.Float(related='ai_review_id.teaching_percent', groups='edu_gvnn.group_edu_manager')
+    ai_review_sufficient_data = fields.Boolean(related='ai_review_id.sufficient_data', groups='edu_gvnn.group_edu_manager')
+    ai_review_duration_warning = fields.Char(related='ai_review_id.teaching_duration_warning', groups='edu_gvnn.group_edu_manager')
+    ai_review_duration_severity = fields.Selection(
+        related='ai_review_id.teaching_duration_severity', groups='edu_gvnn.group_edu_manager')
+    ai_review_list_status = fields.Json(compute='_compute_ai_review_list_status', groups='edu_gvnn.group_edu_manager')
     ai_student_report = fields.Text(related='ai_review_id.student_report', groups='edu_gvnn.group_edu_manager')
     ai_student_alert_count = fields.Integer(related='ai_review_id.student_alert_count', groups='edu_gvnn.group_edu_manager')
+    ai_review_list_metrics = fields.Json(
+        compute='_compute_ai_review_list_metrics', groups='edu_gvnn.group_edu_manager')
+    ai_review_list_details = fields.Json(
+        compute='_compute_ai_review_list_details', groups='edu_gvnn.group_edu_manager')
+
+    @api.model
+    def get_view(self, view_id=None, view_type='form', **options):
+        if view_type == 'tree' and view_id and not self.env.user.has_group('edu_gvnn.group_edu_manager'):
+            review_view = self.env.ref('edu_session_review.view_session_ai_review_tree', raise_if_not_found=False)
+            if review_view and view_id == review_view.id:
+                raise AccessError('Chỉ Quản lý có quyền xem danh sách Nhận xét AI.')
+        return super().get_view(view_id, view_type, **options)
+
+    @api.depends('ai_review_id.state', 'ai_review_id.source_current', 'ai_review_id.time_display',
+                 'ai_review_id.sufficient_data', 'ai_review_id.score_display', 'ai_review_id.score_available',
+                 'ai_review_id.teaching_duration_severity', 'ai_review_id.teaching_duration_minimum',
+                 'ai_review_id.score_total')
+    def _compute_ai_review_list_metrics(self):
+        for session in self:
+            review = session.ai_review_id
+            if not review or review.state != 'done' or not review.source_current:
+                session.ai_review_list_metrics = False
+                continue
+            score_severity = False
+            if review.score_available:
+                score_severity = 'success' if review.score_total >= 8 else (
+                    'warning' if review.score_total >= 6 else 'danger')
+            session.ai_review_list_metrics = {
+                'time': review.time_display if review.sufficient_data else False,
+                'score': review.score_display.replace('.', ',') if review.score_available else False,
+                'severity': review.teaching_duration_severity or (
+                    'success' if review.teaching_duration_minimum else False),
+                'score_severity': score_severity,
+            }
+
+    @api.depends('ai_review_list_metrics', 'ai_review_id.state', 'ai_review_id.source_current',
+                 'ai_review_id.sufficient_data', 'ai_review_id.teaching_duration_warning',
+                 'ai_review_id.teaching_duration_severity', 'ai_review_id.student_report', 'ai_review_list_status')
+    def _compute_ai_review_list_details(self):
+        for session in self:
+            review = session.ai_review_id
+            if not review or review.state != 'done' or not review.source_current:
+                session.ai_review_list_details = {
+                    'status': session.ai_review_list_status or {'label': 'Chưa phân tích', 'tone': 'muted'},
+                }
+                continue
+            alerts = student_review_alerts(review.student_report)
+            if review.teaching_duration_warning:
+                alerts.insert(0, {
+                    'tone': review.teaching_duration_severity,
+                    'message': review.teaching_duration_warning,
+                })
+            session.ai_review_list_details = {
+                **(session.ai_review_list_metrics or {}),
+                'alerts': alerts,
+                'status': {'label': 'Chưa ghi nhận cảnh báo' if review.sufficient_data else 'Chưa đủ dữ liệu',
+                           'tone': 'muted'},
+            }
+
+    @api.depends('ai_review_id', 'ai_review_id.state', 'ai_review_id.source_current',
+                 'ai_review_id.teaching_duration_warning', 'ai_review_id.teaching_duration_severity',
+                 'ai_review_id.teaching_minutes')
+    def _compute_ai_review_list_status(self):
+        for session in self:
+            review = session.ai_review_id
+            status = False
+            if review:
+                if review.state == 'done' and review.source_current:
+                    warning = review.teaching_duration_warning
+                    status = {
+                        'tone': review.teaching_duration_severity or 'success',
+                        'icon': 'fa-exclamation-triangle' if warning else 'fa-check-circle',
+                        'label': '%s < %s′' % (clock(review.teaching_minutes * 60), review.teaching_duration_minimum)
+                                 if warning else 'Đã có',
+                        'caption': 'Kiểm tra ngay' if review.teaching_duration_severity == 'danger'
+                                   else 'Cần kiểm tra' if warning else '',
+                        'title': warning or 'Đã có nhận xét AI. Bấm để xem báo cáo chi tiết.',
+                    }
+                else:
+                    label, icon, tone = {
+                        'done': ('Kết quả cũ', 'fa-history', 'muted'),
+                        'failed': ('Lỗi phân tích', 'fa-exclamation-circle', 'danger'),
+                        'cancelled': ('Đã hủy', 'fa-ban', 'muted'),
+                    }.get(review.state, ('Đang xử lý', 'fa-clock-o', 'muted'))
+                    status = {'label': label, 'icon': icon, 'tone': tone, 'caption': '',
+                              'title': 'Kết quả không còn khớp dữ liệu buổi học. Bấm để xem báo cáo cũ.'
+                                       if review.state == 'done' else 'Bấm để xem trạng thái và chi tiết phân tích AI.'}
+            session.ai_review_list_status = status
 
     def _review_roster(self):
         self.ensure_one()
@@ -56,6 +183,7 @@ class SessionReviewLink(models.Model):
 
     def _queue_ai_review(self, force=False):
         self.ensure_one()
+        self._check_week_unlocked()
         config = self.env.ref('edu_video.config_default').sudo()
         config._review_ready()
         sources = self._review_sources()
@@ -71,7 +199,7 @@ class SessionReviewLink(models.Model):
         roster = self._review_roster()
         planned = max(0, (self.time_end - self.time_start) * 60)
         if previous and (previous.state in ('queued', 'processing', 'analyzing') or
-                not force and previous.state == 'done' and previous.prompt_version == '2.1'
+                not force and previous.state == 'done' and previous.source_current and previous.prompt_version == '2.1'
                 and (previous.roster_snapshot or []) == roster and previous.planned_minutes == planned):
             return previous
         Review.search([('session_id', '=', self.id), ('state', '=', 'queued'),
@@ -83,7 +211,7 @@ class SessionReviewLink(models.Model):
                                                     'file_id': file_id, 'resource_key': resource_key}))
         return Review.create({'name': 'Nhận xét AI — %s' % self.display_name,
             'session_id': self.id, 'source_signature': signature, 'model_name': config.review_model,
-            'execution_mode': config.review_execution,
+            'execution_mode': config.review_execution, 'source_policy': 'youtube_first',
             'requested_by': self.env.uid, 'part_ids': commands,
             'roster_snapshot': roster, 'planned_minutes': planned})
 
@@ -140,3 +268,19 @@ class RecordingReviewLink(models.Model):
         result = super().unlink()
         sessions._auto_queue_ai_review()
         return result
+
+
+class ReviewWeekLock(models.Model):
+    _inherit = 'edu.week'
+
+    def _check_lock_ready(self):
+        super()._check_lock_ready()
+        sessions = self.env['edu.session'].sudo().search(self._session_domain())
+        reviews = self.env['edu.session.review'].sudo().search([
+            ('session_id', 'in', sessions.ids), ('state', 'in', ['queued', 'processing', 'analyzing'])])
+        for review in reviews:
+            self.env.cr.execute('SELECT pg_try_advisory_xact_lock(%s, %s)', [87425, review.id])
+            if not self.env.cr.fetchone()[0]:
+                raise UserError('Nhận xét AI đang xử lý. Chờ tới điểm an toàn trước khi khóa tuần.')
+        if any(review.state in ('processing', 'analyzing') for review in reviews):
+            raise UserError('Tuần còn nhận xét AI đang xử lý. Chờ tác vụ hoàn tất trước khi khóa tuần.')

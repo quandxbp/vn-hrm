@@ -1,0 +1,30 @@
+<odoo>
+    <record id="night_recovery_config" model="ir.ui.view">
+        <field name="name">edu.video.config.night.recovery</field>
+        <field name="model">edu.video.config</field>
+        <field name="inherit_id" ref="edu_session_review.review_config_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='review_recovery_slot']" position="inside">
+                <section class="edu_google_card">
+                    <div class="edu_google_card_heading"><i class="fa fa-moon-o" aria-hidden="true"/><div><h3>Lịch phân tích AI</h3><p>Khung giờ Việt Nam áp dụng chung cho phân tích và phục hồi.</p></div></div>
+                    <group><field name="review_off_peak_only" widget="boolean_toggle"/></group>
+                    <group><group><field name="review_night_enabled" widget="boolean_toggle"/><field name="review_night_start" widget="float_time"/><field name="review_night_end" widget="float_time"/></group><group><field name="review_night_max_reports"/><field name="review_night_max_nights"/><field name="review_cooldown_until" readonly="1"/></group></group>
+                    <p class="edu_google_hint">Chạy tuần tự ở chế độ trực tiếp, tối đa 2 lượt gửi/báo cáo/đêm. Không tự gửi lại yêu cầu mất phản hồi, báo cáo cũ hoặc tuần đã khóa. Lỗi quyền Drive cần kết nối lại trước, chờ ban đêm không tự sửa được quyền.</p>
+                </section>
+            </xpath>
+        </field>
+    </record>
+    <record id="night_recovery_monitor" model="ir.ui.view">
+        <field name="name">edu.session.review.night.monitor</field>
+        <field name="model">edu.session.review</field>
+        <field name="inherit_id" ref="edu_session_review.review_monitor_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='monitor_retry_at']" position="after">
+                <field name="night_status" widget="badge" optional="show"/>
+                <field name="night_next_at" optional="show"/>
+                <field name="night_recovery_count" optional="hide"/>
+                <field name="night_inference_calls" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

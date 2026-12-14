@@ -1,10 +1,20 @@
 {
     'name': 'GVNN - Nhận xét AI buổi học',
-    'version': '17.0.2.3.2',
+    'version': '17.0.2.3.5',
     'license': 'LGPL-3',
     'depends': ['edu_video'],
     'external_dependencies': {'python': ['requests']},
-    'data': ['security/ir.model.access.csv', 'views/review.xml', 'data/cron.xml'],
-    'assets': {'web.assets_backend': ['edu_session_review/static/src/scss/review.scss']},
+    'data': ['security/ir.model.access.csv', 'views/review.xml', 'views/review_monitor.xml',
+             'views/billing_suggestion.xml', 'views/night_recovery.xml', 'views/immediate.xml', 'data/cron.xml'],
+    'assets': {'web.assets_backend': [
+        'edu_session_review/static/src/scss/review.scss',
+        'edu_session_review/static/src/fields/review_highlights.js',
+        'edu_session_review/static/src/fields/review_highlights.xml',
+        'edu_session_review/static/src/fields/review_highlights.scss',
+        'edu_session_review/static/src/fields/review_list_status.js',
+        'edu_session_review/static/src/fields/review_list_status.xml',
+        'edu_session_review/static/src/fields/review_list_status.scss',
+        'edu_session_review/static/src/scss/billing_suggestion.scss',
+    ]},
     'installable': True,
 }

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="edu_session_review.ReviewListStatus">
+        <button t-if="status and (metrics.score or metrics.time)" type="button" class="edu_review_list_status edu_review_list_metrics"
+                t-att-title="status.title" aria-label="Mở báo cáo Nhận xét AI"
+                t-on-click.stop.prevent="openReview">
+            <span>Điểm</span>
+            <t t-call="edu_session_review.ReviewMetricBadge">
+                <t t-set="kind" t-value="'score'"/>
+                <t t-set="values" t-value="metrics"/>
+            </t>
+            <span>TG dạy</span>
+            <t t-call="edu_session_review.ReviewMetricBadge">
+                <t t-set="kind" t-value="'time'"/>
+                <t t-set="values" t-value="metrics"/>
+            </t>
+        </button>
+        <button t-elif="status" type="button" class="edu_review_list_status"
+                t-att-class="'edu_review_list_status_' + status.tone"
+                t-att-title="status.title" t-att-aria-label="status.title"
+                t-on-click.stop.prevent="openReview">
+            <span class="edu_review_list_status_label">
+                <i t-att-class="'fa ' + status.icon" aria-hidden="true"/>
+                <span t-esc="status.label"/>
+            </span>
+            <small t-if="status.caption" t-esc="status.caption"/>
+        </button>
+        <span t-else="" class="text-muted" title="Chưa có nhận xét AI">—</span>
+    </t>
+    <t t-name="edu_session_review.ReviewListDetails">
+        <t t-if="props.kind === 'alerts'">
+            <ul t-if="details.alerts?.length" class="edu_review_session_alerts list-unstyled mb-0">
+                <li t-foreach="details.alerts" t-as="alert" t-key="alert_index"
+                    t-att-class="'edu_review_session_alert edu_review_session_alert_' + alert.tone">
+                    <strong t-if="alert.student" t-esc="alert.student"/>
+                    <span t-esc="alert.message"/>
+                </li>
+            </ul>
+            <span t-elif="details.status" class="edu_review_list_status"
+                  t-att-class="'edu_review_list_status_' + details.status.tone"
+                  t-att-title="details.status.title" t-esc="details.status.label"/>
+        </t>
+        <t t-else="" t-call="edu_session_review.ReviewMetricBadge">
+            <t t-set="kind" t-value="props.kind"/>
+            <t t-set="values" t-value="details"/>
+        </t>
+    </t>
+    <t t-name="edu_session_review.ReviewMetricBadge">
+        <t t-if="values[kind]">
+            <t t-set="severity" t-value="kind === 'time' ? values.severity : values.score_severity"/>
+            <span class="edu_review_session_value"
+                  t-att-class="severity ? 'edu_review_session_alert_' + severity : ''"
+                  t-att-title="severity === 'danger' ? 'Cần kiểm tra ngay' : severity === 'warning' ? 'Cần kiểm tra' : severity === 'success' ? 'Đạt' : undefined"
+                  t-esc="values[kind]"/>
+        </t>
+        <span t-else="" class="text-muted">—</span>
+    </t>
+</templates>

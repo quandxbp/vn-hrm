@@ -1,4 +1,7 @@
 from odoo import api, models
+from odoo.addons.edu_video.models.public_schedule import add_drive_notice, drive_http_issue
+
+from .report import clock
 
 
 class TeacherScheduleReview(models.AbstractModel):
@@ -9,6 +12,47 @@ class TeacherScheduleReview(models.AbstractModel):
         values = super()._get_values(teacher_name, week_number, editor=editor)
         values['review_enabled'] = bool(values['edit_mode'])
         return values
+
+    def _schedule_row_flags(self, session, has_drive, has_youtube, *, include_review_metrics=False):
+        flags = super()._schedule_row_flags(session, has_drive, has_youtube,
+                                            include_review_metrics=include_review_metrics)
+        if include_review_metrics:
+            flags['review_metrics'] = session.ai_review_list_metrics or {}
+        if session.state == 'done':
+            review = session.ai_review_id
+            if review.teaching_duration_warning:
+                severity = review.teaching_duration_severity
+                flags['teaching_note_severity'] = severity
+                flags['teaching_note'] = 'Teaching under %s min (estimated %s). %s' % (
+                    review.teaching_duration_minimum, clock(review.teaching_minutes * 60),
+                    'Please check urgently.' if severity == 'danger' else 'Please check.')
+        return flags
+
+    def _schedule_drive_errors(self, sessions):
+        notices = super()._schedule_drive_errors(sessions)
+        for session in sessions.filtered(lambda item: item.state != 'cancel'):
+            review = session.ai_review_id
+            if (review.state != 'failed' or not review.source_current
+                    or review.last_error_stage not in ('drive_metadata', 'drive_download')):
+                continue
+            error_type = review.last_error_type or ''
+            status = error_type.removeprefix('HTTP_')
+            if status.isdecimal() and error_type != status:
+                issue = drive_http_issue(int(status))
+            else:
+                message = review.error or ''
+                issue = next((code for prefix, code in (
+                    ('Drive chưa sẵn sàng', 'unavailable'),
+                    ('Tài khoản Drive không có quyền tải', 'download'),
+                    ('File Drive không phải video', 'file'),
+                    ('Tổng dung lượng video', 'size'),
+                    ('Video Drive đã thay đổi', 'integrity'),
+                    ('Hết thời gian chờ', 'timeout'),
+                    ('Mất kết nối', 'service'),
+                    ('Lỗi SSL', 'service'),
+                ) if message.startswith(prefix)), None)
+            add_drive_notice(notices, session.id, issue)
+        return notices
 
     @api.model
     def _teacher_session_review(self, token, session_id):
@@ -32,8 +76,7 @@ class TeacherScheduleReview(models.AbstractModel):
             'week': session.week_id.number or None,
             'time': '%s–%s' % (self._time(session.time_start), self._time(session.time_end)),
         }, 'state': 'missing'}
-        review = self.env['edu.session.review'].sudo().search([
-            ('session_id', '=', session.id)], order='id desc', limit=1)
+        review = session.ai_review_id
         if not review:
             return 200, payload
         payload['state'] = review.state
