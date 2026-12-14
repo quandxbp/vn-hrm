@@ -31,7 +31,8 @@ class GoogleVideoConfig(models.Model):
     credential_filename = fields.Char('Tên file')
     redirect_uri = fields.Char('Redirect URI', default=CALLBACK, required=True,
         help='Địa chỉ HTTPS của Odoo + /edu-video/google/callback. Phải trùng Google Cloud.')
-    auto_upload = fields.Boolean('Tự xếp hàng khi nhập link Drive', default=False)
+    auto_upload = fields.Boolean('Tự xếp hàng cũ (không còn sử dụng)', default=False,
+        help='Giữ để tương thích dữ liệu cũ. Upload chỉ được xếp hàng khi quản lý bấm Đẩy Youtube.')
     processing_enabled = fields.Boolean('Cho phép xử lý video nền', default=False)
     max_file_gb = fields.Integer('Dung lượng video tối đa (GB)', default=10, required=True)
     audio_language = fields.Selection([('en', 'Tiếng Anh'), ('vi', 'Tiếng Việt')],

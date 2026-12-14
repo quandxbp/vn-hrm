@@ -3,6 +3,10 @@
         <field name="name">edu.video.job.tree</field><field name="model">edu.video.job</field>
         <field name="arch" type="xml">
             <tree create="false" delete="false" decoration-success="state == 'done'" decoration-danger="state in ('failed', 'uncertain')">
+                <header>
+                    <button name="action_retry_all" type="object" string="Retry All" icon="fa-repeat"
+                            display="always" groups="edu_gvnn.group_edu_manager"/>
+                </header>
                 <field name="create_date"/><field name="session_id"/><field name="title"/>
                 <field name="state" widget="badge"/><field name="progress" widget="progressbar"/>
                 <field name="video_url" widget="url"/><field name="error" optional="hide"/>
@@ -54,7 +58,8 @@
         <field name="name">Video Drive → YouTube</field><field name="res_model">edu.video.job</field>
         <field name="view_mode">tree,form</field>
     </record>
-    <menuitem id="menu_video_job" name="Xử lý Drive → YouTube" parent="edu_gvnn.menu_edu_operation_root" sequence="70"
+    <menuitem id="menu_video_processing_root" name="Xử lý" parent="edu_gvnn.menu_edu_operation_root" sequence="25" groups="edu_gvnn.group_edu_manager"/>
+    <menuitem id="menu_video_job" name="YouTube" parent="menu_video_processing_root" sequence="10"
               action="action_video_job" groups="edu_gvnn.group_edu_manager"/>
     <record id="view_session_video_upload" model="ir.ui.view">
         <field name="name">edu.session.video.upload</field><field name="model">edu.session</field>
@@ -64,7 +69,7 @@
                 <field name="video_upload_pending" invisible="1" groups="edu_gvnn.group_edu_manager"/>
                 <separator string="Upload YouTube" groups="edu_gvnn.group_edu_manager"/>
                 <button name="action_upload_youtube" type="object" string="Đẩy lên YouTube" class="btn-primary"
-                        groups="edu_gvnn.group_edu_manager" invisible="not video_upload_pending or state == 'cancel'"/>
+                        groups="edu_gvnn.group_edu_manager" invisible="not video_upload_pending or state == 'cancel' or week_locked"/>
                 <div class="text-muted mt-2" invisible="video_job_ids" groups="edu_gvnn.group_edu_manager">Chưa có yêu cầu upload video.</div>
                 <field name="video_job_ids" readonly="1" nolabel="1" invisible="not video_job_ids" groups="edu_gvnn.group_edu_manager">
                     <tree create="false" delete="false">
@@ -84,6 +89,21 @@
             <field name="youtube_url" position="after">
                 <field name="video_state" widget="badge" optional="hide" groups="edu_gvnn.group_edu_manager"/>
             </field>
+        </field>
+    </record>
+    <record id="view_session_video_bulk_upload" model="ir.ui.view">
+        <field name="name">edu.session.video.bulk.upload</field>
+        <field name="model">edu.session</field>
+        <field name="inherit_id" ref="edu_gvnn.view_edu_session_video_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//tree/field[1]" position="before">
+                <header>
+                    <button name="action_upload_youtube_bulk" type="object" string="Đẩy Youtube"
+                            icon="fa-youtube-play" class="btn-primary" display="always"
+                            groups="edu_gvnn.group_edu_manager"
+                            confirm="Xếp hàng các dòng đang chọn; nếu không chọn dòng thì lấy toàn bộ kết quả theo bộ lọc hiện tại. Chỉ các phần có Drive, chưa có YouTube và chưa có yêu cầu cũ mới được xếp hàng. Tiếp tục?"/>
+                </header>
+            </xpath>
         </field>
     </record>
 </odoo>

@@ -291,6 +291,7 @@ class EduVideoJob(models.Model):
 
     def _guard(self):
         self.invalidate_recordset()
+        self.session_id._check_week_unlocked()
         if self._cache_is_expired():
             raise TransferError('Video tạm đã hết hạn lưu 7 ngày. Kiểm tra lịch sử trước khi thử lại.',
                                 uncertain=bool(self.upload_url))
@@ -475,7 +476,9 @@ class EduVideoJob(models.Model):
         c = self.env.ref('edu_video.config_default').sudo()
         if not c.processing_enabled:
             return
-        job = self.sudo().search([('state', 'in', ACTIVE), '|', ('next_attempt', '=', False),
+        job = self.sudo().search([('state', 'in', ACTIVE),
+                                 '|', ('session_id.week_id', '=', False), ('session_id.week_id.is_locked', '=', False),
+                                 '|', ('next_attempt', '=', False),
                                  ('next_attempt', '<=', fields.Datetime.now())], order='id', limit=1)
         if not job:
             return
@@ -488,6 +491,10 @@ class EduVideoJob(models.Model):
                 c.invalidate_recordset()
                 if not c.processing_enabled:
                     break
+                try:
+                    job.session_id._check_week_unlocked()
+                except UserError:
+                    break  # Keep queued requests intact until the week is reopened.
                 try:
                     job._step()
                     job.write({'attempts': 0, 'next_attempt': False, 'error': False if job.state != 'done' else job.error})

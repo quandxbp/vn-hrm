@@ -1,4 +1,26 @@
-# Video buổi học: Google Drive → YouTube
+# Video buổi học • Google Drive → YouTube
+
+## Xếp hàng thủ công
+
+Từ `edu_video` **17.0.1.10.0**, nhập/sửa link Drive chỉ lưu nguồn, không tự tạo
+yêu cầu upload (cả phần 1 và phần bổ sung, cả link giáo viên nhập ở lịch công khai).
+Các mô tả `auto_upload` cũ bên dưới chỉ áp dụng phiên bản trước. Migration tắt cờ
+này; hook lưu nguồn không dùng cờ nữa.
+
+Quản lý bấm **Đẩy Youtube** tại **Lịch học → Buổi học → Video**:
+
+- Có chọn dòng: xếp hàng các dòng chọn. Không chọn: lấy toàn bộ bộ lọc hiện tại,
+  kể cả các trang khác. Hộp xác nhận nêu rõ phạm vi.
+- Mỗi phần cần có Drive và chưa có YouTube; bỏ buổi nghỉ. Chỉ tạo yêu cầu mới
+  nếu chưa có lịch sử cho file Drive đó trong buổi.
+- Bấm lặp không tạo trùng. Job đang chờ/chạy được bỏ qua; lịch sử lỗi, không rõ
+  kết quả hoặc đã hoàn tất cần kiểm tra riêng, không bị reset/retry tự động.
+- Link lỗi được đếm trong thông báo, các phần hợp lệ khác vẫn được xếp hàng.
+
+Nút chỉ xếp hàng, worker tải/upload tuần tự theo cấu hình **Cho phép xử lý nền**;
+nếu tắt thì job chờ. Job cũ và retry ledger giữ nguyên; AI không thay đổi.
+Đã chạy 174 test GVNN/Video trên DB thử, 0 lỗi, không gửi API thật. Xem trạng thái
+triển khai hiện hành trong [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md).
 
 ## Ngôn ngữ, ảnh bìa và playlist — 28/10/2026
 
@@ -145,22 +167,26 @@ Từ `edu_video` **17.0.1.4.0**, cron **GVNN: dọn video tạm quá hạn 7 ng�
 
 Để áp dụng trên server, cần nâng cấp module `edu_video` và khởi động lại Odoo.
 Kiểm tra Scheduled Action mới đang Active và cron worker của Odoo được bật.
-Phần trạng thái ngày 24/10 bên dưới là ghi chú lịch sử, không mô tả kết nối production hiện tại.
 
-## Trạng thái — 24/10/2026
+## OAuth Google
 
-- Module `edu_video` **17.0.1.2.0**, phụ thuộc `edu_gvnn` **17.0.1.1.1**, chạy Odoo 17. Đã nâng cấp DB local `gvnn`, chưa deploy Internet.
-- **Xử lý nền và tự xếp hàng đang tắt. Chưa upload video thật.**
-- Kênh đích: **AU KIM NGAN @YUYONG90**. Người dùng chỉ được mời quản lý qua Studio, không đủ quyền API cho kênh này. Chủ sở hữu thực sự cần cấp OAuth sau deploy.
-- Drive và YouTube có kết nối/token riêng. Drive có thể dùng email của người dùng, YouTube dùng chủ kênh.
-- Client OAuth đã nhập DB local từ JSON người dùng cung cấp. Không đưa JSON/Client Secret/token vào Git/chat/log. `client_secret*.json` được gitignore. Backup DB chứa secrets, cần giữ riêng.
+- Bật Google Drive API và YouTube Data API v3 trong đúng Google project.
+- OAuth client loại Web application; callback production chính xác là
+  `https://kimacademy.uk/edu-video/google/callback`. Đổi máy nhưng giữ domain không
+  cần tạo lại client hoặc đổi redirect URI.
+- Drive và YouTube có kết nối/token riêng; Drive cần quyền đọc file, YouTube cần
+  quyền upload/readonly/force-ssl theo code và tính năng sử dụng.
+- Đối chiếu tên, handle và Channel ID với kênh được chủ hệ thống yêu cầu. Không đổi
+  kênh/token đang dùng chỉ vì một ghi chú tài khoản cũ.
+- Import JSON OAuth trong cấu hình có quyền quản trị; không đưa JSON, Client Secret,
+  refresh token hoặc backup DB vào Git/chat/log. `client_secret*.json` được ignore.
 
 ## Sử dụng
 
 1. Quản trị hệ thống mở **GVNN → Cấu hình → Kết nối dịch vụ → Google Drive / YouTube**.
 2. Nhập file JSON OAuth nếu chưa có. Lưu trước khi bấm **Nhập cấu hình JSON**.
 3. **Kết nối Google Drive** bằng email có quyền tải các file video được chia sẻ.
-4. **Kết nối / đổi kênh YouTube** bằng tài khoản chủ kênh. Kiểm tra tên, handle và Channel ID. Trường kênh cần kết nối đang là `@YUYONG90`; Google trả kênh khác thì bị từ chối trước khi lưu token.
+4. **Kết nối / đổi kênh YouTube** bằng tài khoản chủ kênh. Kiểm tra tên, handle và Channel ID. Nếu cấu hình kênh yêu cầu một handle cụ thể, Google trả kênh khác sẽ bị từ chối trước khi lưu token.
 5. Bật **Cho phép xử lý video nền**. Chỉ bật được khi cả hai kết nối và kênh đích hợp lệ.
 6. Tùy nhu cầu bật **Tự xếp hàng khi nhập link Drive**. Chỉ các lần tạo/lưu link sau đó được xếp hàng; không quét và đăng toàn bộ video cũ.
 7. Trong **Buổi học → Video buổi học**, nhập link Drive rồi lưu. Có nút **Đẩy lên YouTube** để xếp hàng thủ công kể cả khi chưa kết nối; yêu cầu chỉ chạy khi xử lý nền được bật và kết nối hợp lệ.
@@ -191,7 +217,7 @@ Upload mặc định **Công khai**, không thông báo người đăng ký. Ti�
 ## Deploy Internet
 
 1. Backup DB/filestore. Cài `edu_gvnn` trước, rồi `-i edu_video` nếu chưa installed; nếu đã có thì `-u edu_gvnn,edu_video`. Restart web sau nâng cấp.
-2. Đặt Odoo sau reverse proxy HTTPS trên domain thật, cấu hình proxy/cookie và DB filter đúng DB. Giữ data_dir volume và cron bật (`max_cron_threads >= 1`), cấp đủ timeout cron tải video. Local hiện dùng `limit_time_real_cron = -1`.
+2. Theo runbook .128: HTTPS qua Cloudflare, proxy/cookie và DB filter đúng DB. Giữ data_dir volume và cron bật; runtime đang có `max_cron_threads=2`, `limit_time_real_cron=300`.
 3. Google Cloud: bật **Google Drive API** và **YouTube Data API v3**.
 4. OAuth client **Web application**: thêm Authorized redirect URI chính xác:
 
@@ -204,15 +230,16 @@ Upload mặc định **Công khai**, không thông báo người đăng ký. Ti�
 7. Chủ kênh mở Odoo ở domain trên, dùng phiên Odoo có quyền quản trị để bấm kết nối YouTube và tự đăng nhập Google. Quyền được mời qua **YouTube Studio → Quyền** không hỗ trợ API cho kênh được mời. Không yêu cầu chia sẻ mật khẩu Google.
 8. Xác nhận đúng kênh đích, kết nối Drive. Bật xử lý nền, thử một video trước, kiểm tra đúng kênh, Công khai, không dành cho trẻ em và bình luận; sau đó bật tự xếp hàng nếu muốn.
 
-DB mới không có OAuth client/token local: nhập JSON trên server qua cấu hình. Nếu restore DB local, vẫn nên kết nối lại trên domain thật. Callback kiểm tra phiên Odoo, user/DB, nonce một lần và hạn 10 phút.
+DB mới chưa có OAuth cần cấu hình/kết nối trên domain thật. Bản migrate production
+giữ domain và token thì không mặc định yêu cầu kết nối lại. Callback kiểm tra phiên
+Odoo, user/DB, nonce một lần và hạn 10 phút.
 
 ## Kiểm tra
 
-**23 tests mocked đạt** trên bản sao DB, không gọi Google thật: OAuth, tách token/scope, handle, URL/callback, tự xếp hàng/chống trùng, Drive, checksum, unlisted, mất mạng, tiếp tục offset, phục hồi kết quả cuối, phiên hết hạn, tạo lại sau kiểm tra, quyền và cập nhật link sau chốt lương.
-
-Chưa kiểm chứng upload thực tế vì người dùng chọn kết nối chủ kênh sau deploy. DB kiểm tra không dùng token thật và được xóa sau hoàn tất.
-
-Backup trước nâng cấp local: `D:\Projects\vn-hrm-backups\video-automation-20261024\gvnn.dump`.
+Kiểm thử Odoo nằm trong `custom-addons/edu_video/tests`, dùng mock mạng và DB clone.
+Đợt thêm tên học sinh vào thumbnail đã đạt 64 test; đây là kết quả của đợt sửa đó,
+không phải kiểm thử vừa chạy khi dọn tài liệu. Không đăng video thật chỉ để kiểm thử.
+Backup production hiện tại xem [runbook .128](KIMACADEMY_SERVER_128.md).
 
 ## Tài liệu chính thức
 

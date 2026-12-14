@@ -8,64 +8,64 @@
         <field name="name">edu.video.config.form</field>
         <field name="model">edu.video.config</field>
         <field name="arch" type="xml">
-            <form create="false" delete="false">
-                <header>
-                    <button name="action_connect" type="object" string="Kết nối / đổi kênh YouTube" class="btn-primary"/>
-                    <button name="action_connect_drive" type="object" string="Kết nối Google Drive"/>
-                    <button name="action_disconnect" type="object" string="Ngắt kết nối" invisible="state != 'connected'"/>
-                    <field name="state" widget="statusbar"/>
-                </header>
+            <form create="false" delete="false" class="edu_google_config_form">
                 <sheet>
-                    <h1><field name="name" readonly="1"/></h1>
-                    <div class="alert alert-info" role="status">Kết nối YouTube và Drive riêng. Chủ kênh cần tự cấp quyền YouTube nếu bạn chỉ được mời quản lý qua Studio. Bật xử lý nền sau khi xác nhận đúng kênh. Video mới được đặt Công khai và không dành cho trẻ em.</div>
-                    <group>
-                        <group string="OAuth Google">
-                            <field name="credential_filename" invisible="1"/>
-                            <field name="credential_json" filename="credential_filename"/>
-                            <div colspan="2" class="mb-2">
-                                <button name="action_import" type="object" string="Nhập cấu hình JSON"/>
+                    <div class="edu_google_heading">
+                        <span class="edu_google_eyebrow">KẾT NỐI &amp; XỬ LÝ VIDEO</span>
+                        <h1>Video &amp; Nhận xét AI</h1>
+                        <field name="name" invisible="1"/>
+                        <p>Một nguồn Drive dùng chung. Tài khoản đăng YouTube và key Gemini được cấu hình riêng.</p>
+                    </div>
+                    <div name="video_configuration" class="edu_google_configuration">
+                        <section name="google_drive" class="edu_google_region">
+                            <section class="edu_google_card">
+                                <div class="edu_google_card_heading"><i class="fa fa-folder-open-o" aria-hidden="true"/><div><h3>01 · Google Drive — Nguồn video dùng chung</h3><p>Kết nối tài khoản đọc được video giáo viên gửi. Dùng chung cho đăng YouTube và nhận xét AI.</p></div></div>
+                                <group><field name="drive_state" string="Quyền Drive đã lưu" widget="badge" decoration-success="drive_state == 'connected'" decoration-muted="drive_state != 'connected'" readonly="1"/></group>
+                                <div class="edu_google_actions"><button name="action_connect_drive" type="object" string="Kết nối / cấp lại quyền Drive" icon="fa-link" class="btn-primary"/></div>
+                                <p class="edu_google_hint">Nếu báo quyền hết hạn hoặc bị thu hồi, hãy cấp lại quyền bằng tài khoản đọc được video. Trạng thái trên ghi nhận lần cấp quyền trước, không kiểm tra token trực tiếp.</p>
+                            </section>
+                            <div class="edu_google_note"><i class="fa fa-info-circle" aria-hidden="true"/><span>Tài khoản đọc Drive có thể khác tài khoản đăng YouTube. Cấp lại quyền Drive không đổi kênh YouTube hoặc key Gemini.</span></div>
+                        </section>
+                        <section name="youtube_settings" class="edu_google_region">
+                            <div class="edu_google_section_heading"><h2>02 · Đăng YouTube</h2><p>Kết nối tài khoản quản lý kênh. Video được lấy từ nguồn Drive ở trên.</p></div>
+                            <div class="edu_google_grid">
+                                <section class="edu_google_card">
+                                    <div class="edu_google_card_heading"><i class="fa fa-youtube-play" aria-hidden="true"/><div><h3>Kênh nhận video</h3><p>Chọn đúng tài khoản sở hữu kênh cần đăng.</p></div></div>
+                                    <group>
+                                        <field name="state" string="Quyền YouTube đã lưu" widget="badge" decoration-success="state == 'connected'" decoration-muted="state != 'connected'"/>
+                                        <field name="expected_channel_handle" string="Kênh mong muốn" placeholder="@tenkenh"/>
+                                        <field name="channel_name"/><field name="channel_handle"/>
+                                    </group>
+                                    <div class="edu_google_actions"><button name="action_connect" type="object" string="Kết nối / đổi kênh YouTube" icon="fa-link" class="btn-primary"/></div>
+                                    <p class="edu_google_hint">Chủ kênh cần tự cấp quyền. Quyền quản lý trong YouTube Studio có thể chưa đủ để kết nối.</p>
+                                    <details class="edu_google_details"><summary>Mã kênh và quyền playlist</summary><group><field name="channel_id"/><field name="playlist_authorized" readonly="1"/></group></details>
+                                </section>
+                                <section class="edu_google_card">
+                                    <div class="edu_google_card_heading"><i class="fa fa-cloud-upload" aria-hidden="true"/><div><h3>Xử lý &amp; đăng video</h3><p>Áp dụng cho các tác vụ đã được xếp hàng.</p></div></div>
+                                    <group><field name="processing_enabled" widget="boolean_toggle"/><field name="max_file_gb"/><field name="privacy" string="Chế độ hiển thị"/><field name="audience"/></group>
+                                    <p class="edu_google_hint">Lưu link Drive chưa đăng video. Bấm Đẩy Youtube tại danh sách Video buổi học để xếp hàng.</p>
+                                </section>
                             </div>
-                            <field name="client_id" readonly="1"/>
-                            <field name="redirect_uri"/>
-                            <field name="drive_state" string="Kết nối Drive"/>
-                        </group>
-                        <group string="Kênh nhận video">
-                            <field name="expected_channel_handle" placeholder="@YUYONG90"/>
-                            <field name="channel_name"/>
-                            <field name="channel_handle"/>
-                            <field name="channel_id"/>
-                            <field name="privacy" string="Chế độ hiển thị"/>
-                            <field name="audience"/>
-                        </group>
-                        <group string="Xử lý video">
-                            <field name="processing_enabled"/>
-                            <field name="auto_upload"/>
-                            <field name="max_file_gb"/>
-                        </group>
-                        <group string="Ngôn ngữ và thư viện YouTube">
-                            <field name="audio_language"/>
-                            <field name="metadata_language"/>
-                            <field name="auto_thumbnail"/>
-                            <field name="auto_playlist"/>
-                            <field name="playlist_authorized"/>
-                        </group>
-                    </group>
-                    <div class="alert alert-info" role="status">
-                        Ảnh bìa và playlist được xử lý sau khi video upload thành công.
-                        Với kết nối cũ, bấm Kết nối / đổi kênh YouTube để cấp thêm quyền playlist.
-                        Kênh cần được YouTube cho phép dùng ảnh thu nhỏ tùy chỉnh.
-                        Mỗi giáo viên có một playlist; các phần cùng buổi được xếp cạnh nhau.
-                    </div>
-                    <div class="alert alert-info mt-3" role="status">
-                        Bình luận: vào YouTube Studio → Cài đặt → Kiểm duyệt cộng đồng → Kiểm soát nội dung,
-                        bật bình luận về video mới rồi Lưu.
-                        YouTube API không hỗ trợ bật/tắt bình luận khi upload;
-                        không đặt kênh/video là dành cho trẻ em nếu muốn cho phép bình luận.
-                    </div>
-                    <div class="alert alert-info mt-3" role="status">
-                        Video tạm trên máy chủ được xóa ngay sau khi upload thành công.
-                        Các file còn lại hết hạn sau 7 ngày kể từ khi bắt đầu tải; tác vụ dọn chạy mỗi 15 phút,
-                        kể cả khi xử lý video nền đang tắt. Video gốc trên Google Drive và YouTube được giữ nguyên.
+                            <details class="edu_google_details edu_google_options"><summary>Ảnh bìa, playlist &amp; ngôn ngữ</summary>
+                                <group><group><field name="auto_thumbnail"/><field name="auto_playlist"/></group><group><field name="audio_language"/><field name="metadata_language"/></group></group>
+                                <details class="edu_google_details"><summary>Hướng dẫn ảnh bìa, playlist và bình luận</summary><p>Kênh cần được YouTube cho phép dùng ảnh thu nhỏ tùy chỉnh. Mỗi giáo viên có một playlist; các phần cùng buổi được xếp cạnh nhau. Nếu thiếu quyền playlist, kết nối lại YouTube để cấp thêm quyền.</p><p>Bật bình luận tại YouTube Studio → Cài đặt → Kiểm duyệt cộng đồng → Kiểm soát nội dung. API không bật/tắt bình luận khi upload; video dành cho trẻ em không hỗ trợ bình luận.</p></details>
+                            </details>
+                            <details class="edu_google_details"><summary>Lưu trữ video tạm trên máy chủ</summary><p>File tạm được xóa sau khi đăng thành công hoặc hết hạn 7 ngày từ lúc bắt đầu tải. Tác vụ dọn chạy mỗi 15 phút, kể cả khi tắt xử lý nền. Video gốc trên Drive và YouTube vẫn được giữ.</p></details>
+                        </section>
+                        <details name="google_credentials" class="edu_google_advanced">
+                            <summary><i class="fa fa-cog me-2" aria-hidden="true"/>Thiết lập nâng cao</summary>
+                            <p class="edu_google_hint mb-3">Chỉ cần khi thiết lập ban đầu, thay ứng dụng OAuth hoặc muốn ngắt cả hai kết nối Google.</p>
+                            <section class="edu_google_card">
+                                <div class="edu_google_card_heading"><i class="fa fa-key" aria-hidden="true"/><div><h3>Cấu hình ứng dụng Google</h3><p>Thiết lập ban đầu hoặc khi thay OAuth project. Dùng chung cho Drive và YouTube.</p></div></div>
+                                <group><field name="credential_filename" invisible="1"/><field name="credential_json" filename="credential_filename"/><field name="client_id" readonly="1"/><field name="redirect_uri"/></group>
+                                <div class="edu_google_actions"><button name="action_import" type="object" string="Nhập cấu hình JSON" icon="fa-upload" class="btn-secondary" confirm="Thay cấu hình OAuth sẽ xóa quyền Drive/YouTube đã lưu và tắt xử lý video. Bạn sẽ cần kết nối lại cả hai dịch vụ. Tiếp tục?"/></div>
+                                <p class="edu_google_hint">Cần file JSON loại Web application với Redirect URI khớp địa chỉ hiển thị. Nếu chỉ cấp lại quyền, dùng nút kết nối trong khối Drive hoặc YouTube ở trên; không cần nhập lại JSON.</p>
+                            </section>
+                            <section class="edu_google_card edu_google_card_danger">
+                                <div class="edu_google_card_heading"><i class="fa fa-chain-broken" aria-hidden="true"/><div><h3>Ngắt các kết nối Google</h3><p>Xóa quyền Drive và YouTube đã lưu, đồng thời tắt xử lý video.</p></div></div>
+                                <div class="edu_google_actions"><button name="action_disconnect" type="object" string="Ngắt cả Drive và YouTube" class="btn-outline-danger" invisible="state != 'connected' and drive_state != 'connected'" confirm="Ngắt cả Google Drive và YouTube, đồng thời tắt xử lý video?"/></div>
+                            </section>
+                        </details>
                     </div>
                 </sheet>
             </form>

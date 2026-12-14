@@ -63,6 +63,22 @@ class TestVideoTransfer(TransactionCase):
             with self.assertRaises(UserError):
                 parse_drive_url(url)
 
+    def test_teacher_schedule_distinguishes_current_drive_errors(self):
+        page = self.env['edu.public.schedule']
+        self.job.write({'state': 'failed', 'error': 'Tài khoản Drive không có quyền tải video này.'})
+        messages = page._schedule_drive_errors(self.session)[self.session.id]
+        self.assertIn('Part 1: Download is disabled', messages[0])
+        self.job.error = 'drive trả về HTTP 404 (notFound). Internal sentinel'
+        messages = page._schedule_drive_errors(self.session)[self.session.id]
+        self.assertIn('could not find or access', messages[0])
+        self.assertNotIn('Internal sentinel', str(messages))
+        self.job.error = 'youtube trả về HTTP 403 (forbidden).'
+        self.assertEqual(page._schedule_drive_errors(self.session), {})
+        self.job.error = 'drive trả về HTTP 403 (rateLimitExceeded).'
+        self.assertIn('temporarily limited', page._schedule_drive_errors(self.session)[self.session.id][0])
+        self.job.source_url = 'https://drive.google.com/file/d/old_video_123456/view'
+        self.assertEqual(page._schedule_drive_errors(self.session), {})
+
     def test_enqueue_is_idempotent_and_does_not_replace_youtube(self):
         self.assertEqual(self.session._enqueue_video(), self.job)
         with self.assertRaises(UserError):
@@ -109,15 +125,14 @@ class TestVideoTransfer(TransactionCase):
         with self.assertRaises(UserError):
             part.google_drive_url = 'https://drive.google.com/file/d/replaced_part_12345/view'
 
-    def test_auto_enqueue_additional_part_is_independent(self):
+    def test_legacy_auto_flag_does_not_queue_additional_part(self):
         self.config.auto_upload = True
         self.session.youtube_url = 'https://youtu.be/existing123'
         part = self.env['edu.session.recording.part'].create({
             'session_id': self.session.id, 'number': 2,
             'google_drive_url': 'https://drive.google.com/file/d/auto_part_two_12345/view'})
         jobs = self.env['edu.video.job'].search([('recording_part_id', '=', part.id)])
-        self.assertEqual(len(jobs), 1)
-        self.assertEqual(jobs.source_url, part.google_drive_url)
+        self.assertFalse(jobs)
 
     @patch('odoo.addons.edu_video.models.job.requests.request')
     def test_cron_end_to_end_public_not_for_kids_and_separate_tokens(self, request):
@@ -207,12 +222,14 @@ class TestVideoTransfer(TransactionCase):
             self.job._metadata(self.config)
         self.assertFalse(self.path.exists())
 
-    def test_auto_enqueue_only_future_changes_and_processing_disabled(self):
+    def test_saving_drive_requires_manual_queue_and_processing_disabled(self):
         self.assertFalse(self.config.auto_upload)
         self.config.auto_upload = True
         session = self.session.copy({'google_drive_url': False, 'youtube_url': False})
         self.assertFalse(session.video_job_ids)
         session.google_drive_url = 'https://drive.google.com/file/d/auto_file_12345/view'
+        self.assertFalse(session.video_job_ids)
+        session.action_upload_youtube()
         self.assertEqual(len(session.video_job_ids), 1)
         with patch('odoo.addons.edu_video.models.job.requests.request') as request:
             self.env['edu.video.job']._cron_process()
