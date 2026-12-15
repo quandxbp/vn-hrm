@@ -9,9 +9,10 @@
 - **Sau khi nâng cấp riêng `edu_review_shadow` trên dev:** 5 bảng nghiệp vụ giữ nguyên hash, cron vẫn tắt hết, bundle JS/CSS không lỗi.
 - **Dữ liệu dev:** đã nạp 9 đoạn bước 0 vào buổi 860 trên .105, bỏ lượt Lisa bị gián đoạn, lượt 9 chưa có tên.
 - **Chưa làm:**
-  - .105 chưa cấu hình worker nên chưa phát được video trong màn hình.
-  - Worker .36 chưa cài `splits.py`. Bản `config.py` trên .36 lệch repo, phải vá thêm biến chứ không chép đè.
   - Chưa thử bằng trình duyệt.
+- **Worker .36, cài cùng ngày:** cài `splits.py`, `app.py`, `clips.py`; `config.py` chỉ vá thêm `split_retention_days`. Lúc cài không có việc nào đang chạy. Ba nhóm API trả lời đúng. Backup `E:\KimReview\backups\test-split-20261215`.
+- **Thử trọn luồng trên .36 với 3 video buổi 860 (không qua Odoo):** xong sau 272 giây, ba bản xem trước dài đúng như video gốc (41/44/30 MB), tua bằng Range trả về 206. Tác vụ thử `split-860-spiketest0001` tự xóa sau 14 ngày.
+- **Không thử được trên .105:** .105 không kết nối được .36:8090, và DB dev không có quyền Drive (script dev chặn token Drive và cron bật). Chưa đổi cấu hình .105.
 - **Lưu trữ:** backup .105 `artifacts/dev105-backups/before-20261215-135723.dump`, tệp gốc `artifacts/test-split-dev-20261215`. Video mẫu bước 0 vẫn ở `E:\KimReview\samples\spike860-20261215`. Chưa có trên .128.
 
 **Video highlight dễ tải hơn · dev .105 và production .128 ngày 15/12** — Commit `16b7fc4`, `edu_review_shadow` 17.0.1.10.0. Khi còn clip đang cắt, form buổi học và nhận xét AI hiện dòng nhắc và tự tải lại mỗi 15 giây (tối đa 15 phút, bỏ qua khi form đang sửa dở). Có thêm menu Lịch học › Xử lý › Video highlight, mặc định lọc clip còn tải được. Cửa sổ chọn đoạn không còn hiện link "YouTube" rỗng dẫn về Odoo khi phần video chưa lên YouTube. DB trống .105 đạt 506/506 test, bundle dev và prod có widget. .128: 25 bảng khớp, phục hồi 26 cron. Chưa thử widget bằng trình duyệt vì không tạo tài khoản/clip giả trên dev. Backup `C:\KimAcademy\backups\highlight-ux-20261215`, log `C:\KimAcademy\incoming\highlight-ux-20261215\result.log`. Backup .105 `artifacts/dev105-backups/before-20261215-094253.dump`, tệp gốc `artifacts/highlight-ux-dev-20261215`.
