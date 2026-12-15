@@ -1,6 +1,8 @@
 # Kim Academy • Bàn giao đầu phiên
 
-## Hiện trạng nhanh — 14/12/2026
+## Hiện trạng nhanh — 15/12/2026
+
+**Sửa tiền hoàn trên trang chủ · production .128 ngày 15/12** — Vá đúng hai chỗ của `a3780f8` vào `edu_dashboard.py` và `hrm_dashboard.js` trên .128, giữ nguyên các thay đổi chưa commit ở SCSS/XML của dashboard. Nâng cấp riêng `vnpt_hrm_dashboard`: 25 bảng khớp, phục hồi 26 cron và cờ video/Zalo, Zalo không khởi động lại. Ô "Dòng tiền sau chi" bằng `SUM(cash_flow)` của báo cáo năm 2026 (182.545.874,67 đ). Production chưa có phiếu hoàn nào nên số không đổi. Bundle backend đã có danh sách nguồn mới. Chưa mở giao diện bằng trình duyệt. Backup `C:\KimAcademy\backups\dashboard-refund-20261215`, log `C:\KimAcademy\incoming\dashboard-refund-20261215\result.log`.
 
 **Tạo Video Highlight · production .128, worker .36 và dev .105 ngày 14/12** — Quản lý chọn đoạn nổi bật, Kim Worker cắt MP4, giữ 30 ngày. Nâng cấp riêng `edu_review_shadow` 17.0.1.9.0, 25 bảng khớp, phục hồi 25 cron và bật thêm `cron_clips`. Odoo 505/505 test trên DB trống .105. Đã thử thật buổi 888: hai đoạn ở hai phần video, xong sau khoảng 2 phút, dài đúng 224 và 184 giây, có tiếng, tải qua Odoo khớp dung lượng. Chưa xem giao diện trên trình duyệt. Dev giữ cron tắt, chưa cấu hình worker. Đọc [thiết kế](REVIEW_WORKER_SHADOW.md).
 
@@ -10,7 +12,7 @@ Backup .128 `C:\KimAcademy\backups\highlight-video-20261214`, log `C:\KimAcademy
 
 **Session Review tiếng Anh · dev .105 ngày 14/12** — Đã đồng bộ 5 tệp dịch và 5 tệp kiểm tra từ `D:` (commit `9956ee7` và các commit liên quan, chưa push), nâng cấp riêng `edu_session_review`. Cron dịch tắt, chưa cài mô hình nên link riêng hiện thông báo chờ bằng tiếng Anh. Trên DB trống 491/493 test đạt, 2 ca lỗi có sẵn đã sửa ở đợt trên. Buổi học, điểm danh, báo cáo AI, phiếu thu và dòng lương giữ nguyên hash. Backup `artifacts/dev105-backups/before-20261214-182707.dump`, tệp gốc và log `artifacts/teacher-english-dev-20261214` trên .105.
 
-**Chưa có trên .128** — Chặn phân tích lại buổi đã có nhận xét (`cca4056`), phân biệt lỗi quyền tải Drive (`14f5eb9`), thẻ học viên gọn, sửa tiền hoàn trên trang chủ. Phát hành `cca4056` phải kèm bản sửa tìm kiếm `ai_review_id` ở trên.
+**Chưa có trên .128** — Chặn phân tích lại buổi đã có nhận xét (`cca4056`), phân biệt lỗi quyền tải Drive (`14f5eb9`), thẻ học viên gọn. Phát hành `cca4056` phải kèm bản sửa tìm kiếm `ai_review_id` ở trên.
 
 **Session Review tiếng Anh · production .128 ngày 14/12** — Đã nâng cấp riêng `edu_session_review`, bao gồm định dạng tiếng Anh và bản dịch cho lịch riêng giáo viên. Kho riêng lưu 307/307 bản dịch nội bộ, khớp điểm và mốc dẫn chứng, một bản gốc thiếu căn cứ chấm điểm. Giữ tiếng Việt cho quản lý. 25 bảng gốc khớp, phục hồi 24 cron và worker, thêm cron dịch 2 phút/lần đã chạy. Đã thử link riêng và công khai 1366/390px, chưa kiểm duyệt thủ công toàn bộ lời dịch. Xem [runtime và khôi phục](REVIEW_WORKER_SHADOW.md#session-review-trên-lịch-riêng-giáo-viên--14122026). Đã đồng bộ mã về .105 cùng ngày, chưa push.
 
