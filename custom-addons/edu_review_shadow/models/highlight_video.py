@@ -240,6 +240,13 @@ class SessionHighlightVideo(models.Model):
 
     highlight_video_ids = fields.One2many('edu.session.clip', 'session_id', 'Video highlight', readonly=True,
                                           groups='edu_gvnn.group_edu_manager')
+    highlight_video_pending = fields.Boolean('Đang cắt video highlight', compute='_compute_highlight_video_pending',
+                                             groups='edu_gvnn.group_edu_manager')
+
+    @api.depends('highlight_video_ids.state')
+    def _compute_highlight_video_pending(self):
+        for session in self:
+            session.highlight_video_pending = any(c.state == 'pending' for c in session.sudo().highlight_video_ids)
 
     def action_create_highlight_video(self):
         self.ensure_one()
@@ -313,6 +320,7 @@ class ReviewHighlightVideo(models.Model):
     _inherit = 'edu.session.review'
 
     highlight_video_ids = fields.One2many(related='session_id.highlight_video_ids', string='Video highlight')
+    highlight_video_pending = fields.Boolean(related='session_id.highlight_video_pending')
 
     def action_create_highlight_video(self):
         self.ensure_one()

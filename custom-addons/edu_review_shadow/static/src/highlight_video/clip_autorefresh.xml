@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="edu_review_shadow.ClipAutoRefresh">
+        <div class="text-muted small mb-2" role="status">
+            <i class="fa fa-circle-o-notch fa-spin me-1" t-if="!expired" aria-hidden="true"/>
+            <t t-if="!expired">Kim Worker đang cắt, thường mất 1–2 phút. Trang tự cập nhật, nút Tải xuống sẽ hiện khi xong.</t>
+            <t t-else="">Việc cắt lâu hơn thường lệ. Tải lại trang sau ít phút để xem kết quả.</t>
+        </div>
+    </t>
+</templates>

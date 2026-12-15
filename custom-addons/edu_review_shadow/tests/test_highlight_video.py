@@ -53,6 +53,8 @@ class TestHighlightVideo(ClipBase):
         wizard.action_confirm()
         job = self.Job.search([('session_id', '=', self.session.id)])
         self.assertEqual(self.session.highlight_video_ids.mapped('status'), ['Đang chờ gửi video'] * 2)
+        self.assertTrue(self.session.highlight_video_pending)
+        self.assertTrue(self.review.highlight_video_pending)
         self.step(job)
         sent = self.worker.jobs[job.job_key]
         self.assertEqual(sent['spec']['clips'], [{'id': 1, 'part': 1, 'start': 1364, 'end': 1485},
@@ -65,6 +67,8 @@ class TestHighlightVideo(ClipBase):
         self.finish(job, 2)
         self.step(job)
         good, bad = job.clip_ids
+        self.session.invalidate_recordset(['highlight_video_pending'])
+        self.assertFalse(self.session.highlight_video_pending)    # the form stops refreshing itself
         self.assertEqual((good.status, good.downloadable), ('Xong · 30 MB', True))
         self.assertEqual((bad.status, bad.retryable), ('Lỗi: không cắt được video', True))
         self.assertEqual(good._file_name(), 'highlight-2052-03-01-phan1-2244-2445.mp4')
@@ -172,6 +176,26 @@ class TestHighlightVideo(ClipBase):
             arch = record.get_view(view_type='form')['arch']
             self.assertIn('action_create_highlight_video', arch)
             self.assertIn('highlight_video_ids', arch)
+            self.assertIn('edu_clip_autorefresh', arch)
+        wizard = self.wizard()
+        arch = wizard.get_view(view_type='form')['arch']
+        self.assertIn('invisible="not preview_url"', arch)   # no YouTube link, no empty link to Odoo itself
+
+    def test_menu_lists_the_clips_still_available(self):
+        self.wizard().action_confirm()
+        job = self.Job.search([('session_id', '=', self.session.id)])
+        self.step(job)
+        self.finish(job, 2)
+        self.step(job)
+        action = self.env.ref('edu_review_shadow.action_clip')
+        self.assertEqual(self.env.ref('edu_review_shadow.menu_clip').action, action)
+        self.assertEqual(action.res_model, 'edu.session.clip')
+        Clip = self.env['edu.session.clip']
+        self.assertEqual(Clip.search([('state', '=', 'done'), ('expires_at', '>', fields.Date.today())]),
+                         job.clip_ids[0])
+        job.expires_at = fields.Datetime.now() - timedelta(days=1)
+        self.assertFalse(Clip.search([('state', '=', 'done'), ('expires_at', '>', fields.Date.today())]))
+        self.assertIn('session_id', Clip.get_view(action.view_id.id, 'tree')['arch'])
 
 
 @tagged('post_install', '-at_install')

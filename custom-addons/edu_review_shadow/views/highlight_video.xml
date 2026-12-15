@@ -15,7 +15,7 @@
                         <field name="end"/>
                         <field name="length"/>
                         <field name="ai_label" optional="show"/>
-                        <field name="preview_url" widget="url" text="YouTube" optional="show"/>
+                        <field name="preview_url" widget="url" text="YouTube" optional="show" invisible="not preview_url"/>
                         <field name="reason" optional="hide"/>
                     </tree>
                 </field>
@@ -63,6 +63,8 @@
             <xpath expr="//field[@name='highlight_html']/.." position="after">
                 <div class="edu_review_section" invisible="not highlight_video_ids" groups="edu_gvnn.group_edu_manager">
                     <h2>Video highlight</h2>
+                    <field name="highlight_video_pending" widget="edu_clip_autorefresh" nolabel="1"
+                           invisible="not highlight_video_pending"/>
                     <field name="highlight_video_ids" nolabel="1" readonly="1"
                            context="{'tree_view_ref': 'edu_review_shadow.clip_embedded_tree'}"/>
                 </div>
@@ -83,10 +85,65 @@
             <xpath expr="//field[@name='ai_review_highlight_html']/.." position="after">
                 <div class="edu_session_review_summary" invisible="not highlight_video_ids">
                     <h4>Video highlight</h4>
+                    <field name="highlight_video_pending" widget="edu_clip_autorefresh" nolabel="1"
+                           invisible="not highlight_video_pending"/>
                     <field name="highlight_video_ids" nolabel="1" readonly="1"
                            context="{'tree_view_ref': 'edu_review_shadow.clip_embedded_tree'}"/>
                 </div>
             </xpath>
         </field>
     </record>
+
+    <record id="clip_list" model="ir.ui.view">
+        <field name="name">edu.session.clip.list</field>
+        <field name="model">edu.session.clip</field>
+        <field name="arch" type="xml">
+            <tree create="0" edit="0" delete="0" decoration-danger="state == 'failed'"
+                  decoration-muted="state == 'done' and not downloadable">
+                <field name="state" column_invisible="1"/>
+                <field name="downloadable" column_invisible="1"/><field name="retryable" column_invisible="1"/>
+                <field name="session_id"/>
+                <field name="label"/>
+                <field name="status"/>
+                <field name="expires_at" widget="date" invisible="not downloadable"/>
+                <button name="action_download" type="object" string="Tải xuống" icon="fa-download" class="btn-link"
+                        invisible="not downloadable"/>
+                <button name="action_retry" type="object" string="Tạo lại" icon="fa-refresh" class="btn-link"
+                        invisible="not retryable"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="clip_search" model="ir.ui.view">
+        <field name="name">edu.session.clip.search</field>
+        <field name="model">edu.session.clip</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="session_id"/>
+                <filter name="available" string="Còn tải được"
+                        domain="[('state', '=', 'done'), ('expires_at', '>', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="pending" string="Đang cắt" domain="[('state', '=', 'pending')]"/>
+                <filter name="failed" string="Lỗi" domain="[('state', '=', 'failed')]"/>
+                <group>
+                    <filter name="group_session" string="Buổi học" context="{'group_by': 'session_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_clip" model="ir.actions.act_window">
+        <field name="name">Video highlight</field>
+        <field name="res_model">edu.session.clip</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="clip_list"/>
+        <field name="search_view_id" ref="clip_search"/>
+        <field name="context">{'search_default_available': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Chưa có video highlight.</p>
+            <p>Mở một buổi học đã có nhận xét AI, vào tab Nhận xét AI và bấm "Tạo Video Highlight". Clip được giữ 30 ngày.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_clip" name="Video highlight" parent="edu_video.menu_video_processing_root"
+              action="action_clip" sequence="22" groups="edu_gvnn.group_edu_manager"/>
 </odoo>
