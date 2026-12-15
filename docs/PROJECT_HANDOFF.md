@@ -2,6 +2,18 @@
 
 ## Hiện trạng nhanh — 15/12/2026
 
+**Tách bài Speaking Test, bước 1 · dev .105 ngày 15/12** — `edu_review_shadow` 17.0.1.11.0 cùng worker `splits.py`.
+- **Đã làm:** quản lý mở màn hình chia đoạn từ buổi testing, lưu một đoạn cho mỗi học sinh, đoạn được vắt qua hai phần video. Chọn học sinh không thêm điểm danh. Bản xem trước 480p do Kim Worker tạo qua `/v1/splits`.
+- **Kiểm tra trên DB trống .105:** đạt 514/514 test.
+- **Kiểm tra worker trên .36 (thư mục tạm, chưa cài vào dịch vụ):** 15 test đạt, 3 test API bị bỏ qua vì venv thiếu httpx. Bản xem trước phần 1 của buổi 860 (27 phút) mất 102 giây.
+- **Sau khi nâng cấp riêng `edu_review_shadow` trên dev:** 5 bảng nghiệp vụ giữ nguyên hash, cron vẫn tắt hết, bundle JS/CSS không lỗi.
+- **Dữ liệu dev:** đã nạp 9 đoạn bước 0 vào buổi 860 trên .105, bỏ lượt Lisa bị gián đoạn, lượt 9 chưa có tên.
+- **Chưa làm:**
+  - .105 chưa cấu hình worker nên chưa phát được video trong màn hình.
+  - Worker .36 chưa cài `splits.py`. Bản `config.py` trên .36 lệch repo, phải vá thêm biến chứ không chép đè.
+  - Chưa thử bằng trình duyệt.
+- **Lưu trữ:** backup .105 `artifacts/dev105-backups/before-20261215-135723.dump`, tệp gốc `artifacts/test-split-dev-20261215`. Video mẫu bước 0 vẫn ở `E:\KimReview\samples\spike860-20261215`. Chưa có trên .128.
+
 **Video highlight dễ tải hơn · dev .105 và production .128 ngày 15/12** — Commit `16b7fc4`, `edu_review_shadow` 17.0.1.10.0. Khi còn clip đang cắt, form buổi học và nhận xét AI hiện dòng nhắc và tự tải lại mỗi 15 giây (tối đa 15 phút, bỏ qua khi form đang sửa dở). Có thêm menu Lịch học › Xử lý › Video highlight, mặc định lọc clip còn tải được. Cửa sổ chọn đoạn không còn hiện link "YouTube" rỗng dẫn về Odoo khi phần video chưa lên YouTube. DB trống .105 đạt 506/506 test, bundle dev và prod có widget. .128: 25 bảng khớp, phục hồi 26 cron. Chưa thử widget bằng trình duyệt vì không tạo tài khoản/clip giả trên dev. Backup `C:\KimAcademy\backups\highlight-ux-20261215`, log `C:\KimAcademy\incoming\highlight-ux-20261215\result.log`. Backup .105 `artifacts/dev105-backups/before-20261215-094253.dump`, tệp gốc `artifacts/highlight-ux-dev-20261215`.
 
 **Sửa tiền hoàn trên trang chủ · production .128 ngày 15/12** — Vá đúng hai chỗ của `a3780f8` vào `edu_dashboard.py` và `hrm_dashboard.js` trên .128, giữ nguyên các thay đổi chưa commit ở SCSS/XML của dashboard. Nâng cấp riêng `vnpt_hrm_dashboard`: 25 bảng khớp, phục hồi 26 cron và cờ video/Zalo, Zalo không khởi động lại. Ô "Dòng tiền sau chi" bằng `SUM(cash_flow)` của báo cáo năm 2026 (182.545.874,67 đ). Production chưa có phiếu hoàn nào nên số không đổi. Bundle backend đã có danh sách nguồn mới. Chưa mở giao diện bằng trình duyệt. Backup `C:\KimAcademy\backups\dashboard-refund-20261215`, log `C:\KimAcademy\incoming\dashboard-refund-20261215\result.log`.
