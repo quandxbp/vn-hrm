@@ -133,6 +133,33 @@ Cắt các đoạn nổi bật thành MP4 để quản lý tải về. Không d�
 - **Thứ tự deploy bắt buộc:** worker .36 trước, upgrade `edu_review_shadow` sau, cuối cùng mới bật `cron_clips`.
   Cron cài ở trạng thái tắt (.128 đã bật, .105 giữ tắt), khi tắt thì nút báo chưa bật và không xếp hàng.
 
+## Tách bài Speaking Test, bước 1 (addon 17.0.1.11.0, 15/12/2026)
+
+Mỗi học sinh trong buổi testing được tách thành một đoạn riêng. Giáo vụ chia đoạn trên bản xem trước 480p. Bước 2
+sẽ cắt các đoạn và đăng YouTube công khai vào một playlist. Bước 3 sẽ để AI đề xuất đoạn.
+
+- Nút **Tách bài Speaking Test** chỉ hiện cho quản lý, trên buổi có loại *Buổi testing*. Nút mở màn hình
+  `edu_test_split_editor` gồm trình phát, thanh thời gian nối các phần video và bảng đoạn.
+  - Trên thanh thời gian: kéo hai mép một đoạn để chỉnh điểm đầu và cuối.
+  - Trong bảng đoạn: nhập mốc dạng `P2 06:48`, chỉnh từng giây bằng ‹ ›, hoặc dùng nút đặt mốc bằng vị trí đang xem.
+  - Phím tắt: phím cách để phát hoặc dừng, ←/→ để tua 5 giây.
+- Bản xem trước:
+  - `edu.session.split.job` gửi **tất cả** phần Drive qua `/v1/splits`. Chạy bằng cron riêng `cron_split_previews`,
+    khóa (87426, 2).
+  - Worker (`review_worker/splits.py`) có thư mục, DB và luồng riêng tại `<data_dir>/splits`. Worker tạo H.264
+    480p (CRF 30, AAC 64k) và giữ cả bản xem trước lẫn video gốc 14 ngày (`WORKER_SPLIT_RETENTION_DAYS`), để bước
+    cắt không phải gửi lại video.
+  - Đo trên .36: phần 1 của buổi 860 dài 27 phút, mất 102 giây với 2 luồng.
+- Phát video qua `/edu-test-split/preview/<buổi>/<phần>`. Chỉ quản lý được xem. Odoo chuyển tiếp Range và không
+  giữ bản sao.
+- `edu.session.test.segment` lưu từng đoạn (phần và giây bắt đầu, phần và giây kết thúc), cho phép vắt qua hai
+  phần, kèm học sinh và tên nghe được.
+  - Mỗi lần lưu thay toàn bộ danh sách. Đoạn dài 5 giây–30 phút, không được chồng nhau.
+  - Chọn học sinh **không** thêm điểm danh, nên không ảnh hưởng học phí hay lương.
+- Khi chưa có bản xem trước, thời lượng lấy từ báo cáo AI có cùng link Drive.
+- **Thứ tự deploy:** worker .36 trước, upgrade `edu_review_shadow` sau, cuối cùng mới bật `cron_split_previews`.
+  Cron cài ở trạng thái tắt. Khi tắt, nút *Tạo bản xem trước* báo chưa bật.
+
 ## Đối chiếu học sinh: video – điểm danh – học sinh ngoài buổi (17.0.1.6.0, 01/12/2026)
 
 Người dùng yêu cầu: mọi học sinh trong buổi phải được xác nhận trên video, bất kể model; thiếu hoặc có tên

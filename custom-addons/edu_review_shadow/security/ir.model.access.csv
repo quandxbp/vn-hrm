@@ -5,3 +5,5 @@ clip_job_manager,session.clip.job.manager,model_edu_session_clip_job,edu_gvnn.gr
 clip_manager,session.clip.manager,model_edu_session_clip,edu_gvnn.group_edu_manager,1,0,0,0
 clip_wizard_manager,session.clip.wizard.manager,model_edu_session_clip_wizard,edu_gvnn.group_edu_manager,1,1,1,1
 clip_wizard_line_manager,session.clip.wizard.line.manager,model_edu_session_clip_wizard_line,edu_gvnn.group_edu_manager,1,1,1,1
+split_job_manager,session.split.job.manager,model_edu_session_split_job,edu_gvnn.group_edu_manager,1,0,0,0
+test_segment_manager,session.test.segment.manager,model_edu_session_test_segment,edu_gvnn.group_edu_manager,1,0,0,0

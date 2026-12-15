@@ -8,6 +8,8 @@ POST   /v1/jobs/{key}/ack             Odoo stored the result: purge files, keep 
 DELETE /v1/jobs/{key}                 cancel and purge
 PUT/GET/parts/start on /v1/clips/{key} work the same for highlight clips (spec: parts + clips);
 GET    /v1/clips/{key}/files/{id}     one cut MP4, until it expires
+PUT/GET/parts/start on /v1/splits/{key} the same for a Speaking Test split (spec: parts only);
+GET    /v1/splits/{key}/previews/{n}  480p preview of part n for the editor, until it expires
 GET    /healthz                       liveness, no auth
 """
 import hashlib
@@ -23,7 +25,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import PIPELINE_VERSION, clips
+from . import PIPELINE_VERSION, clips, splits
 from .config import load
 from .pipeline import Cancelled, Pipeline, after_failure, quota_until
 from .store import KEY, Conflict, Store
@@ -35,6 +37,7 @@ MAX_CHUNK = 64 * 1024 ** 2
 settings = load()
 store = Store(settings.data_dir)
 clip_store = clips.ClipStore(settings.data_dir / 'clips')
+split_store = splits.SplitStore(settings.data_dir / 'splits')
 app = FastAPI(title='Kim review worker', docs_url=None, redoc_url=None, openapi_url=None)
 upload_lock = threading.Lock()
 
@@ -177,6 +180,36 @@ def clip_file(key: str, clip_id: int):
     return FileResponse(path, media_type='video/mp4')
 
 
+# ----------------------------------------------------------------- speaking test split
+@app.put('/v1/splits/{key}', dependencies=[Depends(auth)])
+async def split_create(key: str, request: Request):
+    return await create_job(split_store, key, request)
+
+
+@app.get('/v1/splits/{key}', dependencies=[Depends(auth)])
+def split_status(key: str):
+    return job_or_404(key, split_store)
+
+
+@app.put('/v1/splits/{key}/parts/{number}', dependencies=[Depends(auth)])
+async def split_upload(key: str, number: int, request: Request, content_range: str = Header(default='')):
+    return await receive(split_store, key, number, request, content_range)
+
+
+@app.post('/v1/splits/{key}/start', dependencies=[Depends(auth)])
+def split_start(key: str):
+    return start_job(split_store, key)
+
+
+@app.get('/v1/splits/{key}/previews/{number}', dependencies=[Depends(auth)])
+def split_preview(key: str, number: int):
+    job = job_or_404(key, split_store)
+    path = split_store.preview_path(key, number)
+    if job['state'] != 'done' or job['purged'] or not path.exists():
+        raise HTTPException(404, 'preview')
+    return FileResponse(path, media_type='video/mp4')
+
+
 @app.post('/v1/jobs/{key}/ack', dependencies=[Depends(auth)])
 def ack(key: str):
     job_or_404(key)
@@ -239,3 +272,4 @@ def boot():
         raise RuntimeError('WORKER_TOKEN must be set (32+ chars)')
     threading.Thread(target=runner, name='runner', daemon=True).start()
     threading.Thread(target=clips.runner, args=(clip_store, settings), name='clips', daemon=True).start()
+    threading.Thread(target=splits.runner, args=(split_store, settings), name='splits', daemon=True).start()

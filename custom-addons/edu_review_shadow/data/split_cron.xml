@@ -1,0 +1,12 @@
+<odoo noupdate="1">
+    <!-- Inactive on install. Turn on only after the worker on .36 answers /v1/splits (docs/REVIEW_WORKER_SHADOW.md).
+         While it is off, the Speaking Test editor refuses to queue a preview instead of waiting forever. -->
+    <record id="cron_split_previews" model="ir.cron">
+        <field name="name">GVNN: bản xem trước tách bài Speaking Test (Kim Worker)</field>
+        <field name="model_id" ref="model_edu_session_split_job"/>
+        <field name="state">code</field><field name="code">model._cron_run()</field>
+        <field name="interval_number">1</field><field name="interval_type">minutes</field>
+        <field name="numbercall">-1</field><field name="active">False</field>
+        <field name="user_id" ref="base.user_root"/>
+    </record>
+</odoo>

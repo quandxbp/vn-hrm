@@ -1,0 +1,20 @@
+<odoo>
+    <record id="session_form_test_split" model="ir.ui.view">
+        <field name="name">edu.session.form.test.split</field>
+        <field name="model">edu.session</field>
+        <field name="inherit_id" ref="edu_gvnn.view_edu_session_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('edu_session_heading_text')]" position="inside">
+                <div class="d-flex flex-wrap gap-2 mt-2" groups="edu_gvnn.group_edu_manager"
+                     invisible="session_type != 'testing' or not id">
+                    <button name="action_open_test_split" type="object" class="btn-secondary btn-sm">
+                        <i class="fa fa-scissors me-1" aria-hidden="true"/><span>Tách bài Speaking Test</span>
+                        <span class="badge text-bg-light ms-1" invisible="not test_segment_count">
+                            <field name="test_segment_count" nolabel="1"/> đoạn
+                        </span>
+                    </button>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

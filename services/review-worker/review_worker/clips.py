@@ -119,7 +119,9 @@ def run(store, settings, key):
     store.finish(key, results, settings.clip_retention_days)
 
 
-def runner(store, settings):
+def runner(store, settings, job=None):
+    """Sequential runner for one store; `job` is the step function (default: cut highlight clips)."""
+    job = job or run
     last_expire = 0
     while True:
         try:
@@ -133,7 +135,7 @@ def runner(store, settings):
                 store.update(key, state='failed', error='attempts', finished=time.time())
                 store.purge(key)
             else:
-                run(store, settings, key)
+                job(store, settings, key)
         except Exception:  # noqa: BLE001
-            _logger.exception('clip runner loop error')
+            _logger.exception('%s runner loop error', store.root.name)
             time.sleep(30)

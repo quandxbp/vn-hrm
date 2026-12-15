@@ -1,0 +1,124 @@
+$o-split-colors: #3b82f6, #f59e0b, #10b981, #ef4444, #8b5cf6, #06b6d4, #ec4899, #84cc16;
+
+.o_split_editor {
+    background-color: $o-view-background-color;
+
+    .o_split_player {
+        background: #000;
+        border-radius: 6px;
+        overflow: hidden;
+        max-width: 960px;
+
+        video {
+            display: block;
+            width: 100%;
+            max-height: 60vh;
+        }
+    }
+
+    .o_split_noplayer {
+        background: $o-gray-100;
+        padding: 2rem 1rem;
+        text-align: center;
+    }
+
+    .o_split_timeline {
+        position: relative;
+        height: 64px;
+        background: $o-gray-200;
+        border-radius: 6px;
+        cursor: pointer;
+        touch-action: none;
+        user-select: none;
+    }
+
+    .o_split_part {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        border-left: 2px solid $o-gray-500;
+
+        span {
+            position: absolute;
+            left: 4px;
+            bottom: 2px;
+            font-size: 11px;
+            color: $o-gray-700;
+        }
+    }
+
+    .o_split_segment {
+        position: absolute;
+        top: 6px;
+        height: 36px;
+        border-radius: 4px;
+        opacity: 0.85;
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+
+        &.o_split_selected {
+            opacity: 1;
+            outline: 2px solid $o-gray-900;
+            z-index: 2;
+        }
+    }
+
+    .o_split_label {
+        flex: 1;
+        min-width: 0;
+        padding: 0 4px;
+        font-size: 12px;
+        color: #fff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        pointer-events: none;
+    }
+
+    .o_split_handle {
+        flex: 0 0 8px;
+        align-self: stretch;
+        cursor: ew-resize;
+        background: rgba(0, 0, 0, 0.35);
+    }
+
+    .o_split_playhead {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        margin-left: -1px;
+        background: #dc2626;
+        pointer-events: none;
+        z-index: 3;
+    }
+
+    @for $i from 1 through length($o-split-colors) {
+        .o_split_color_#{$i - 1} {
+            background-color: nth($o-split-colors, $i);
+        }
+    }
+
+    .o_split_swatch {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 4px;
+    }
+
+    .o_split_table {
+        .o_split_student {
+            min-width: 200px;
+        }
+
+        .o_split_edge {
+            width: 190px;
+
+            input {
+                min-width: 80px;
+            }
+        }
+    }
+}
