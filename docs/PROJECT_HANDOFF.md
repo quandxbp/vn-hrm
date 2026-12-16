@@ -1,6 +1,15 @@
 # Kim Academy • Bàn giao đầu phiên
 
-## Hiện trạng nhanh — 15/12/2026
+## Hiện trạng nhanh — 16/12/2026
+
+**Tách bài Speaking Test, bước 1 · production .128 ngày 16/12** — Nâng cấp riêng `edu_review_shadow` 17.0.1.11.0 bằng 11 file của `f3a07ef`. Bốn file sửa trên .128 trùng đúng bản trước commit, không gửi file test. Worker .36 cài từ 15/12.
+- **Kết quả:** 25 bảng khớp, phục hồi 26 cron và cờ video/Zalo, bật thêm `cron_split_previews` (27 cron). Bundle có `edu_test_split_editor`, CSS không lỗi, Zalo không khởi động lại. Log nâng cấp chỉ có cảnh báo cũ.
+- **Lần chạy đầu hỏng trước khi dừng web:** chạy `Apply.ps1` qua `-Command ... *>&1` làm stderr của docker thành lỗi. Source/DB không đổi nhưng cron và cờ bị tạm dừng khoảng 3 phút cho tới khi chạy `resume.py` tay. Tệp lần đầu đổi tên `-attempt1`. Lần hai chạy `powershell -File` (như các lần trước) thì đạt. Không chạy script phát hành bằng `-Command ... *>&1`.
+- **Thử thật buổi 860:** tạo bản xem trước bằng tài khoản admin (job 1). Gửi 123 MB, xong sau khoảng 5 phút. Ba phần 43/46/31 MB, thời lượng khớp nhận xét AI. Đọc Range qua Odoo trả 206, truy cập ẩn danh bị chuyển về đăng nhập. Hết hạn 30/12/2026. Buổi 860 trên .128 chưa có đoạn nào, giáo vụ tự chia.
+- **Chưa làm:** chưa mở giao diện bằng trình duyệt. Bước 2 (cắt video từng học sinh, YouTube) và bước 3 (AI đề xuất) chưa duyệt.
+- **Lưu trữ:** backup `C:\KimAcademy\backups\test-split-20261216`, log `C:\KimAcademy\incoming\test-split-20261216\result.log`, bản sao gói D: `artifacts/test-split-prod-20261216`.
+
+## Hiện trạng 15/12/2026
 
 **Tách bài Speaking Test, bước 1 · dev .105 ngày 15/12** — `edu_review_shadow` 17.0.1.11.0 cùng worker `splits.py`.
 - **Đã làm:** quản lý mở màn hình chia đoạn từ buổi testing, lưu một đoạn cho mỗi học sinh, đoạn được vắt qua hai phần video. Chọn học sinh không thêm điểm danh. Bản xem trước 480p do Kim Worker tạo qua `/v1/splits`.
@@ -13,7 +22,7 @@
 - **Worker .36, cài cùng ngày:** cài `splits.py`, `app.py`, `clips.py`; `config.py` chỉ vá thêm `split_retention_days`. Lúc cài không có việc nào đang chạy. Ba nhóm API trả lời đúng. Backup `E:\KimReview\backups\test-split-20261215`.
 - **Thử trọn luồng trên .36 với 3 video buổi 860 (không qua Odoo):** xong sau 272 giây, ba bản xem trước dài đúng như video gốc (41/44/30 MB), tua bằng Range trả về 206. Tác vụ thử `split-860-spiketest0001` tự xóa sau 14 ngày.
 - **Không thử được trên .105:** .105 không kết nối được .36:8090, và DB dev không có quyền Drive (script dev chặn token Drive và cron bật). Chưa đổi cấu hình .105.
-- **Lưu trữ:** backup .105 `artifacts/dev105-backups/before-20261215-135723.dump`, tệp gốc `artifacts/test-split-dev-20261215`. Video mẫu bước 0 vẫn ở `E:\KimReview\samples\spike860-20261215`. Chưa có trên .128.
+- **Lưu trữ:** backup .105 `artifacts/dev105-backups/before-20261215-135723.dump`, tệp gốc `artifacts/test-split-dev-20261215`. Video mẫu bước 0 vẫn ở `E:\KimReview\samples\spike860-20261215`.
 
 **Video highlight dễ tải hơn · dev .105 và production .128 ngày 15/12** — Commit `16b7fc4`, `edu_review_shadow` 17.0.1.10.0. Khi còn clip đang cắt, form buổi học và nhận xét AI hiện dòng nhắc và tự tải lại mỗi 15 giây (tối đa 15 phút, bỏ qua khi form đang sửa dở). Có thêm menu Lịch học › Xử lý › Video highlight, mặc định lọc clip còn tải được. Cửa sổ chọn đoạn không còn hiện link "YouTube" rỗng dẫn về Odoo khi phần video chưa lên YouTube. DB trống .105 đạt 506/506 test, bundle dev và prod có widget. .128: 25 bảng khớp, phục hồi 26 cron. Chưa thử widget bằng trình duyệt vì không tạo tài khoản/clip giả trên dev. Backup `C:\KimAcademy\backups\highlight-ux-20261215`, log `C:\KimAcademy\incoming\highlight-ux-20261215\result.log`. Backup .105 `artifacts/dev105-backups/before-20261215-094253.dump`, tệp gốc `artifacts/highlight-ux-dev-20261215`.
 
