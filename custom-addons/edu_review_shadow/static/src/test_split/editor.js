@@ -2,6 +2,7 @@
 
 import { Component, onWillStart, onWillUnmount, useExternalListener, useRef, useState } from "@odoo/owl";
 import { AutoComplete } from "@web/core/autocomplete/autocomplete";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 
@@ -39,6 +40,7 @@ export class TestSplitEditor extends Component {
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
+        this.dialog = useService("dialog");
         this.sessionId = this.props.action.params?.session_id || this.props.action.context?.active_id;
         this.video = useRef("video");
         this.timeline = useRef("timeline");
@@ -93,9 +95,64 @@ export class TestSplitEditor extends Component {
             }));
             this.state.dirty = false;
         }
+        this.autoLoadProposal();
+        this.schedulePoll(data);
+    }
+
+    schedulePoll(data) {
         clearTimeout(this.poller);
-        if (data.preview.pending) {
+        if (data.preview.pending || data.proposal.pending) {
             this.poller = setTimeout(() => this.refreshPreview(), POLL);
+        }
+    }
+
+    // ------------------------------------------------------------------ AI proposal
+    /** Nothing saved and nothing typed yet: the AI's segments fill the table, unsaved, for giáo vụ to check. */
+    autoLoadProposal() {
+        const { data } = this.state;
+        if (this.proposalShown || !data.proposal.segments.length || data.segments.length || this.state.segments.length
+                || this.state.dirty) {
+            return;
+        }
+        this.proposalShown = true;      // once per opening: an empty table saved on purpose stays empty
+        this.loadProposal();
+        this.notification.add(`AI đề xuất ${data.proposal.segments.length} đoạn. Kiểm tra từng đoạn rồi bấm Lưu.`, {
+            type: "info",
+        });
+    }
+
+    loadProposal() {
+        this.state.segments = this.state.data.proposal.segments.map((row) => ({
+            key: this.nextKey++,
+            student_id: row.student_id,
+            student_name: row.student_name,
+            heard_name: row.heard_name,
+            outdated: false,
+            ai: true,
+            closed: row.closed,
+            start: this.toGlobal(row.start_part, row.start_seconds),
+            end: this.toGlobal(row.end_part, row.end_seconds),
+        }));
+        this.state.selected = null;
+        this.state.dirty = true;
+    }
+
+    useProposal() {
+        this.dialog.add(ConfirmationDialog, {
+            title: "Dùng đề xuất AI",
+            body: "Bảng hiện tại sẽ được thay bằng các đoạn AI đề xuất (chưa lưu). Các đoạn đã lưu chỉ đổi khi bấm Lưu.",
+            confirmLabel: "Dùng đề xuất AI",
+            confirm: () => this.loadProposal(),
+            cancel: () => {},
+        });
+    }
+
+    async requestProposal() {
+        this.state.busy = true;
+        try {
+            this.apply(await this.orm.call("edu.session", "test_split_request_proposal", [[this.sessionId]]), true);
+        } finally {
+            this.state.busy = false;
         }
     }
 
@@ -104,10 +161,8 @@ export class TestSplitEditor extends Component {
         const durationsChanged = data.parts.some((part, i) => part.duration !== this.state.parts[i]?.duration);
         if (durationsChanged && this.state.dirty) {
             // Keep what giáo vụ is editing; the new durations are used after the next save or reload.
-            this.state.data = { ...this.state.data, preview: data.preview };
-            if (data.preview.pending) {
-                this.poller = setTimeout(() => this.refreshPreview(), POLL);
-            }
+            this.state.data = { ...this.state.data, preview: data.preview, proposal: data.proposal };
+            this.schedulePoll(data);
             return;
         }
         this.apply(data, !durationsChanged && this.state.dirty);
@@ -416,6 +471,10 @@ export class TestSplitEditor extends Component {
     onHeardChange(ev, segment) {
         segment.heard_name = ev.target.value;
         this.state.dirty = true;
+    }
+
+    get uncheckedCount() {
+        return this.state.segments.filter((s) => s.ai && !s.closed).length;
     }
 
     get unnamedCount() {

@@ -160,6 +160,38 @@ sẽ cắt các đoạn và đăng YouTube công khai vào một playlist. Bư�
 - **Thứ tự deploy:** worker .36 trước, upgrade `edu_review_shadow` sau, cuối cùng mới bật `cron_split_previews`.
   Cron cài ở trạng thái tắt. Khi tắt, nút *Tạo bản xem trước* báo chưa bật.
 
+### Bước 3 làm trước: AI đề xuất đoạn (addon 17.0.1.12.0, 16/12/2026)
+
+Người dùng yêu cầu AI tách trước, giáo vụ chỉ kiểm tra và chỉnh. AI chỉ **đề xuất**, không lưu gì.
+- **Worker** (`review_worker/split_ai.py`, gọi từ `splits.propose`):
+  - Chạy Whisper (có mốc từng từ) và tách giọng trên video gốc đã có trong job, sau khi xong bản xem trước.
+  - Mỗi lượt học sinh mở bằng câu "what's your name" của giáo viên, kết thúc bằng "... job today <tên> ... bye".
+  - Tên nghe được lấy từ tên giáo viên nhắc lại sau câu hỏi và tên trong lời chào kết thúc; hai tên khác nhau
+    thì hiện cả hai (`Ben / Bane`).
+  - Không có tách giọng vẫn chạy được, chỉ dựa vào lời giáo viên.
+  - Kết quả chỉ gồm mốc thời gian, tên nghe được và cờ `closed` (có nghe thấy lời chào kết thúc). Không gửi
+    transcript. Transcript nằm trong thư mục job và bị xóa khi job hết hạn.
+  - Trên dữ liệu bước 0 của buổi 860 cho đúng 10 đoạn như spike. Lượt Lisa bị gián đoạn có `closed = false`.
+- **Tải máy .36:**
+  - Đề xuất giữ khóa `pipeline.HEAVY`, khóa này cũng bọc mỗi job nhận xét AI. Vì vậy hai việc không chạy cùng lúc,
+    đề xuất phải chờ bài nhận xét đang chạy.
+  - Spike đo khoảng 37 phút cho 79 phút âm thanh.
+  - Trong lúc chờ, job worker vẫn ở trạng thái `running` nhưng bản xem trước đã phát được.
+  - `POST /v1/splits/<key>/propose` chạy lại đề xuất trên job đã xong, dùng lại bản xem trước. Gọi lại khi đang
+    chạy thì trả về chính job đó.
+- **Odoo:**
+  - Job mới gửi `propose: true`. Các trường `proposal_state`, `proposal_json`, `proposal_error` lưu kết quả.
+  - Cron hỏi tiếp các job `done` có `proposal_state = waiting`.
+  - Đề xuất lỗi chỉ đánh dấu đề xuất là lỗi, không làm hỏng bản xem trước.
+  - Job làm trước khi có AI (như job 1 của buổi 860 trên .128) có nút **AI đề xuất các đoạn**.
+  - Học sinh chỉ được chọn sẵn khi một tên nghe được khớp đúng tên của **một** học sinh.
+- **Màn hình chia đoạn:**
+  - Khi chưa lưu đoạn nào, đề xuất tự nạp vào bảng **một lần** mỗi lần mở, ở trạng thái *Chưa lưu*, gắn nhãn
+    *AI đề xuất*.
+  - Đoạn không nghe thấy lời chào kết thúc có cảnh báo *Kiểm tra*.
+  - Đã có đoạn lưu thì dùng nút *Dùng đề xuất AI*, có hỏi xác nhận.
+- **Thứ tự deploy:** worker .36 trước (worker cũ từ chối spec có `propose`), sau đó upgrade addon.
+
 ## Đối chiếu học sinh: video – điểm danh – học sinh ngoài buổi (17.0.1.6.0, 01/12/2026)
 
 Người dùng yêu cầu: mọi học sinh trong buổi phải được xác nhận trên video, bất kể model; thiếu hoặc có tên

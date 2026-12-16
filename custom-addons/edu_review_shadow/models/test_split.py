@@ -23,7 +23,11 @@ MIN_SECONDS, MAX_SECONDS, MAX_SEGMENTS = 5, 30 * 60, 60
 ERRORS = {'preview_failed': 'không tạo được bản xem trước', 'disk': 'Kim Worker hết dung lượng',
           'drive_changed': 'link Drive đã thay đổi', 'drive_download_denied': 'tài khoản Drive không có quyền tải video',
           'drive_not_ready': 'video trên Drive chưa sẵn sàng', 'drive_metadata_http_404': 'không tìm thấy video trên Drive',
-          'expired': 'quá thời gian chờ xử lý', 'parts_count': 'buổi học cần từ 1 đến 10 link Drive'}
+          'expired': 'quá thời gian chờ xử lý', 'parts_count': 'buổi học cần từ 1 đến 10 link Drive',
+          'no_speech': 'không nghe được lời nói trong video', 'no_segments': 'không nghe thấy câu hỏi tên học sinh',
+          'proposal_failed': 'lỗi khi nghe video', 'proposal_missing': 'Kim Worker chưa hỗ trợ đề xuất đoạn',
+          'worker_conflict:not_done': 'Kim Worker chưa xong bản xem trước',
+          'worker_job_missing': 'bản xem trước không còn trên Kim Worker'}
 
 
 def position(part, seconds):
@@ -53,6 +57,11 @@ class SessionSplitJob(models.Model):
     failures = fields.Integer(readonly=True)
     next_check = fields.Datetime(readonly=True)
     expires_at = fields.Datetime('Hết hạn', readonly=True)
+    # AI proposal (16/12/2026): Kim Worker suggests one segment per student; giáo vụ checks before saving.
+    proposal_state = fields.Selection([('waiting', 'AI đang đề xuất'), ('done', 'AI đã đề xuất'),
+                                       ('failed', 'AI không đề xuất được')], 'Đề xuất AI', readonly=True, index=True)
+    proposal_json = fields.Json('Các đoạn AI đề xuất', readonly=True, copy=False)
+    proposal_error = fields.Char('Lỗi đề xuất AI', readonly=True)
 
     _sql_constraints = [('job_key_unique', 'unique(job_key)', 'Yêu cầu này vừa được gửi.')]
 
@@ -60,7 +69,10 @@ class SessionSplitJob(models.Model):
         return '/v1/splits/' + self.job_key
 
     def _spec(self):
-        return {'parts': [{k: p[k] for k in ('number', 'size', 'md5')} for p in self.parts_json]}
+        spec = {'parts': [{k: p[k] for k in ('number', 'size', 'md5')} for p in self.parts_json]}
+        if self.proposal_state:     # needs Kim Worker with split_ai (16/12/2026): deploy the worker first
+            spec['propose'] = True
+        return spec
 
     def _available(self):
         self.ensure_one()
@@ -85,6 +97,19 @@ class SessionSplitJob(models.Model):
             return 'Đang gửi video cho Kim Worker: %s/%s MB.' % (self.uploaded_mb, self.total_mb)
         return 'Đang chờ gửi video cho Kim Worker.'
 
+    def _proposal_status(self):
+        self.ensure_one()
+        if self.proposal_state == 'waiting':
+            return ('AI đang nghe video để đề xuất các đoạn, thường mất 30–60 phút (lâu hơn khi Kim Worker đang '
+                    'làm nhận xét buổi khác). Có thể xem video và chia tay trong lúc chờ.')
+        if self.proposal_state == 'done':
+            return ('AI đề xuất %s đoạn. Kiểm tra tên, điểm đầu và điểm cuối từng đoạn rồi bấm Lưu.'
+                    % len(self.proposal_json or []))
+        if self.proposal_state == 'failed':
+            return 'AI không đề xuất được: %s. Hãy chia đoạn tay.' % ERRORS.get(
+                self.proposal_error, self.proposal_error or 'không rõ')
+        return ''
+
     def _fail(self, code):
         self.write({'state': 'failed', 'error': code[:120]})
 
@@ -105,18 +130,45 @@ class SessionSplitJob(models.Model):
     def _poll(self):
         Shadow = self.env['edu.session.review.shadow'].sudo()
         job = Shadow._job(Shadow._worker('GET', self._path()))
-        if job['state'] not in ('done', 'failed', 'cancelled'):
-            self.worker_progress = job.get('progress') or 0
-            return
         result = job.get('result') or {}
         previews = result.get('previews') or []
-        if job['state'] != 'done' or not previews or any(p.get('state') != 'done' for p in previews):
-            self._fail(job.get('error') or 'expired')
-            return
+        ready = bool(previews) and all(p.get('state') == 'done' for p in previews) and not job.get('purged')
         expires = result.get('expires')
-        self.write({'state': 'done', 'error': False, 'worker_progress': 1,
-                    'durations_json': {str(p['number']): float(p['duration']) for p in previews},
-                    'expires_at': datetime.utcfromtimestamp(int(expires)) if expires else False})
+        expires = datetime.utcfromtimestamp(int(expires)) if expires else False
+        if self.state == 'waiting':
+            if not ready:
+                if job['state'] in ('done', 'failed', 'cancelled'):
+                    self._fail(job.get('error') or 'expired')
+                else:
+                    self.worker_progress = job.get('progress') or 0
+                return
+            # With a proposal the previews come first and the worker job keeps running for the AI.
+            self.write({'state': 'done', 'error': False, 'worker_progress': 1, 'expires_at': expires,
+                        'durations_json': {str(p['number']): float(p['duration']) for p in previews}})
+        if self.proposal_state != 'waiting':
+            return
+        proposal = result.get('proposal') or {}
+        if proposal.get('state') == 'done':
+            self.write({'proposal_state': 'done', 'proposal_error': False, 'expires_at': expires or self.expires_at,
+                        'proposal_json': [self._clean_proposal(row) for row in proposal.get('segments') or []]})
+        elif proposal.get('state') == 'failed':
+            self.write({'proposal_state': 'failed', 'proposal_error': (proposal.get('error') or 'proposal_failed')[:120]})
+        elif job['state'] in ('failed', 'cancelled') or job.get('purged'):
+            self.write({'proposal_state': 'failed', 'proposal_error': 'expired'})
+        elif job['state'] == 'done':        # a worker without split_ai finished without it
+            self.write({'proposal_state': 'failed', 'proposal_error': 'proposal_missing'})
+
+    @staticmethod
+    def _clean_proposal(row):
+        return {'start_part': int(row['start_part']), 'start_seconds': float(row['start_seconds']),
+                'end_part': int(row['end_part']), 'end_seconds': float(row['end_seconds']),
+                'heard_name': str(row.get('heard_name') or '')[:120], 'closed': bool(row.get('closed'))}
+
+    def _request_proposal(self):
+        """Ask the worker to propose segments on a finished preview job (its sources are still there)."""
+        Shadow = self.env['edu.session.review.shadow'].sudo()
+        Shadow._job(Shadow._worker('POST', self._path() + '/propose'))
+        self.write({'proposal_state': 'waiting', 'proposal_error': False, 'proposal_json': False})
 
     def _advance(self, deadline):
         """One step. Every worker call is idempotent for the job key, so a lost answer is simply asked again."""
@@ -124,7 +176,7 @@ class SessionSplitJob(models.Model):
         try:
             if self.state == 'upload':
                 self._upload(deadline)
-            elif self.state == 'waiting':
+            elif self.state == 'waiting' or self.proposal_state == 'waiting':
                 self._poll()
             if self.failures:
                 self.write({'failures': 0, 'next_check': False})
@@ -132,7 +184,11 @@ class SessionSplitJob(models.Model):
             code = getattr(exc, 'code', str(exc))
             _logger.warning('split job %s step failed: %s', self.id, code if isinstance(exc, ShadowError) else 'UserError')
             if not getattr(exc, 'retry', True) or self.failures >= 5:
-                self._fail(code)
+                if self.state == 'done':        # only the proposal is lost; the previews stay usable
+                    self.write({'proposal_state': 'failed', 'proposal_error': code[:120], 'failures': 0,
+                                'next_check': False})
+                else:
+                    self._fail(code)
             else:
                 self.write({'failures': self.failures + 1, 'error': code[:120],
                             'next_check': fields.Datetime.now() + timedelta(minutes=2 ** self.failures)})
@@ -148,10 +204,11 @@ class SessionSplitJob(models.Model):
         if not cr.fetchone()[0]:
             return
         try:
-            jobs = self.search([('state', 'in', ('upload', 'waiting')), '|', ('next_check', '=', False),
+            jobs = self.search(['|', ('state', 'in', ('upload', 'waiting')), '&', ('state', '=', 'done'),
+                                ('proposal_state', '=', 'waiting'), '|', ('next_check', '=', False),
                                 ('next_check', '<=', fields.Datetime.now())], order='id')
             deadline = time.monotonic() + STEP_SECONDS
-            for job in jobs.sorted(lambda j: (j.state != 'waiting', j.id)):     # quick polls first
+            for job in jobs.sorted(lambda j: (j.state == 'upload', j.id)):     # quick polls first
                 if job.state == 'upload' and time.monotonic() > deadline:
                     break
                 job._advance(deadline)
@@ -268,6 +325,11 @@ class SessionTestSplit(models.Model):
             'preview': {'available': available, 'state': job.state if job else False,
                         'pending': bool(job) and job.state in ('upload', 'waiting'),
                         'status': job._status() if job else 'Chưa có bản xem trước.'},
+            'proposal': {'state': job.proposal_state if available else False,
+                         'pending': available and job.proposal_state == 'waiting',
+                         'can_request': available and job.proposal_state in (False, 'failed'),
+                         'status': job._proposal_status() if available else '',
+                         'segments': self._test_split_proposal(job) if available else []},
             'segments': [{'id': s.id, 'student_id': s.student_id.id or False, 'student_name': s.student_id.name or '',
                           'heard_name': s.heard_name or '', 'start_part': s.start_part,
                           'start_seconds': s.start_seconds, 'end_part': s.end_part, 'end_seconds': s.end_seconds,
@@ -275,6 +337,39 @@ class SessionTestSplit(models.Model):
                          for s in segments],
             'students': [{'id': st.id, 'name': st.name} for st in self.sudo().attendee_ids.student_id],
         }
+
+    def _test_split_proposal(self, job):
+        """The AI's segments for the editor, with a student only when one name matches exactly one student."""
+        if job.proposal_state != 'done':
+            return []
+        Student = self.env['edu.student']
+        rows = []
+        for row in job.proposal_json or []:
+            student = Student
+            for name in (row.get('heard_name') or '').split(' / '):
+                if name.strip():
+                    found = Student.search([('name', '=ilike', name.strip())], limit=2)
+                    if len(found) == 1:
+                        student = found
+                        break
+            rows.append(dict(row, student_id=student.id or False, student_name=student.name or ''))
+        return rows
+
+    def test_split_request_proposal(self):
+        """AI proposal on the current preview (made before the AI existed, or after a failed try)."""
+        self._check_test_split_access()
+        job = self._test_split_job()
+        if not job or not job._available():
+            return self.test_split_request_preview()
+        if job.proposal_state in (False, 'failed'):
+            self.env['edu.session.review.shadow'].sudo()._ready()
+            if not self.env.ref('edu_review_shadow.cron_split_previews').sudo().active:
+                raise UserError('Chức năng bản xem trước chưa được bật trên máy chủ này. Hãy nhờ quản trị viên kiểm tra.')
+            try:
+                job._request_proposal()
+            except ShadowError as exc:
+                raise UserError('Kim Worker chưa nhận yêu cầu: %s. Hãy thử lại sau.' % ERRORS.get(exc.code, exc.code))
+        return self.test_split_data()
 
     def test_split_request_preview(self):
         self._check_test_split_access()
@@ -295,6 +390,7 @@ class SessionTestSplit(models.Model):
         # The number of earlier requests makes a new worker job after expiry; a double click gets the same key.
         payload = json.dumps([self.id, signature, Job.search_count([('session_id', '=', self.id)])])
         Job.create({'session_id': self.id, 'source_signature': signature, 'requested_by': self.env.uid,
+                    'proposal_state': 'waiting',
                     'job_key': 'split-%s-%s' % (self.id, hashlib.sha256(payload.encode()).hexdigest()[:16])})
         return self.test_split_data()
 

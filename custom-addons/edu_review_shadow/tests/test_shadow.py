@@ -94,6 +94,13 @@ class FakeWorker:
             if self.jobs[key]['state'] == 'receiving':
                 self.jobs[key]['state'] = 'queued'
             response = Response(200, self.public(key))
+        elif method == 'POST' and bits[3] == 'propose':     # Speaking Test split: AI proposal on a finished job
+            job = self.jobs[key]
+            if job['state'] == 'done':
+                job.update(state='running', spec=dict(job['spec'], propose=True))
+            elif job['state'] not in ('queued', 'running'):
+                return Response(409, {'detail': 'not_done'})
+            response = Response(200, self.public(key))
         elif method == 'POST' and bits[3] == 'ack':
             response = Response(200, self.public(key))
         else:

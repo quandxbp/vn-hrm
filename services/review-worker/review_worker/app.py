@@ -8,8 +8,9 @@ POST   /v1/jobs/{key}/ack             Odoo stored the result: purge files, keep 
 DELETE /v1/jobs/{key}                 cancel and purge
 PUT/GET/parts/start on /v1/clips/{key} work the same for highlight clips (spec: parts + clips);
 GET    /v1/clips/{key}/files/{id}     one cut MP4, until it expires
-PUT/GET/parts/start on /v1/splits/{key} the same for a Speaking Test split (spec: parts only);
+PUT/GET/parts/start on /v1/splits/{key} the same for a Speaking Test split (spec: parts, optional propose);
 GET    /v1/splits/{key}/previews/{n}  480p preview of part n for the editor, until it expires
+POST   /v1/splits/{key}/propose       run the AI segment proposal on a finished split (previews reused)
 GET    /healthz                       liveness, no auth
 """
 import hashlib
@@ -27,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from . import PIPELINE_VERSION, clips, splits
 from .config import load
-from .pipeline import Cancelled, Pipeline, after_failure, quota_until
+from .pipeline import HEAVY, Cancelled, Pipeline, after_failure, quota_until
 from .store import KEY, Conflict, Store
 
 _logger = logging.getLogger('review_worker')
@@ -205,9 +206,20 @@ def split_start(key: str):
 def split_preview(key: str, number: int):
     job = job_or_404(key, split_store)
     path = split_store.preview_path(key, number)
-    if job['state'] != 'done' or job['purged'] or not path.exists():
+    # While the AI proposal runs the job is 'running' (or 'queued' when asked again); previews are atomic files.
+    if job['state'] not in ('done', 'running', 'queued') or job['purged'] or not path.exists():
         raise HTTPException(404, 'preview')
     return FileResponse(path, media_type='video/mp4')
+
+
+@app.post('/v1/splits/{key}/propose', dependencies=[Depends(auth)])
+def split_propose(key: str):
+    job = job_or_404(key, split_store)
+    if job['state'] in ('queued', 'running'):     # asked twice (a lost answer): it is on its way
+        return job
+    if not split_store.propose_again(key):
+        raise HTTPException(409, 'not_done')
+    return split_store.get(key)
 
 
 @app.post('/v1/jobs/{key}/ack', dependencies=[Depends(auth)])
@@ -253,7 +265,8 @@ def runner():
                 store.drop_media(key)
                 continue
             try:
-                pipeline.run(key)
+                with HEAVY:     # a Speaking Test split proposal waits for this review, and the other way round
+                    pipeline.run(key)
             except Cancelled:
                 pass
             except Exception as exc:  # noqa: BLE001 - keep only a short code, never transcript text

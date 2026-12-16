@@ -95,6 +95,85 @@ class SplitJobs(unittest.TestCase):
         self.assertEqual(self.store.expire(), 1)
         self.assertFalse(self.store.job_dir(KEY).exists())
 
+    def test_spec_may_ask_for_the_ai_proposal(self):
+        self.assertTrue(splits.validate_split_spec(dict(spec(), propose=True)))
+        with self.assertRaises(ValueError):
+            splits.validate_split_spec(dict(spec(), propose='yes'))
+
+    def test_previews_are_served_while_the_proposal_runs(self):
+        self.store.create(KEY, dict(spec(), propose=True))
+        for number in (1, 2):
+            self.store.part_path(KEY, number).write_bytes(b'video')
+            self.store.mark_verified(KEY, number)
+        self.store.start(KEY)
+        self.store.claim_next()
+        seen = {}
+
+        def propose(store, settings, key, numbers):
+            seen.update(store.get(key))
+            return {'state': 'done', 'segments': [{'start_part': 1}], 'voices': True}
+        with unittest.mock.patch.object(splits, 'preview', side_effect=lambda v, out, t: out.write_bytes(b'mp4')), \
+                unittest.mock.patch.object(media, 'probe', return_value={'duration': 60}), \
+                unittest.mock.patch.object(splits, 'propose', side_effect=propose):
+            splits.run(self.store, SETTINGS, KEY)
+        self.assertEqual((seen['state'], seen['result']['proposal']), ('running', {'state': 'running'}))
+        self.assertEqual(len(seen['result']['previews']), 2)
+        job = self.store.get(KEY)
+        self.assertEqual((job['state'], job['result']['proposal']['segments']), ('done', [{'start_part': 1}]))
+
+    def test_no_proposal_without_the_spec_flag(self):
+        self.queued()
+        with unittest.mock.patch.object(splits, 'preview', side_effect=lambda v, out, t: out.write_bytes(b'mp4')), \
+                unittest.mock.patch.object(media, 'probe', return_value={'duration': 60}), \
+                unittest.mock.patch.object(splits, 'propose') as propose:
+            splits.run(self.store, SETTINGS, KEY)
+        propose.assert_not_called()
+        self.assertNotIn('proposal', self.store.get(KEY)['result'])
+
+    def test_proposal_reads_the_teacher_script_and_caches_the_transcript(self):
+        self.queued()
+        words = lambda start, text: [[start + i, start + i + 0.5, w] for i, w in enumerate(text.split())]
+        script = [(10, "hello what's your name"), (14, 'Anna Anna good'), (200, 'amazing job today Anna see you next time bye'),
+                  (230, "hi what's your name"), (234, 'Ben Ben'), (500, 'great job Ben bye bye')]
+        transcript = {'segments': [{'start': s, 'end': s + len(t.split()), 'text': t, 'words': words(s, t)}
+                                   for s, t in script]}
+        calls = []
+
+        def isolated(fn, wav, out, settings):
+            calls.append(fn)
+            media.atomic_json(out, transcript if out.name == 'asr-01.json' else {'segments': []})
+        settings = types.SimpleNamespace(**vars(SETTINGS), diar_segmentation='', diar_embedding='')
+        with unittest.mock.patch.object(media, 'probe', return_value={'duration': 600, 'has_audio': True}), \
+                unittest.mock.patch.object(media, 'extract_audio', side_effect=lambda v, w: w.write_bytes(b'')), \
+                unittest.mock.patch.object(splits.pipeline, 'isolated', side_effect=isolated):
+            found = splits.propose(self.store, settings, KEY, [1, 2])
+            again = splits.propose(self.store, settings, KEY, [1, 2])
+        self.assertEqual(found, again)
+        self.assertEqual(len(calls), 2)       # one ASR per part, then the cache
+        self.assertEqual((found['state'], found['voices']), ('done', False))
+        self.assertEqual([(s['heard_name'], s['start_seconds'], s['end_seconds']) for s in found['segments']],
+                         [('Anna', 8.0, 209.5), ('Ben', 228.0, 505.5)])
+        self.assertFalse(list(self.store.job_dir(KEY).glob('*.wav')))
+        self.assertFalse(splits.pipeline.HEAVY.locked())
+
+    def test_proposal_without_speech_fails_softly(self):
+        self.queued()
+        with unittest.mock.patch.object(media, 'probe', return_value={'duration': 60, 'has_audio': False}):
+            found = splits.propose(self.store, types.SimpleNamespace(diar_segmentation=''), KEY, [1, 2])
+        self.assertEqual(found, {'state': 'failed', 'error': 'no_speech'})
+
+    def test_propose_again_only_on_a_finished_job(self):
+        self.queued()
+        self.assertFalse(self.store.propose_again(KEY))          # still running
+        self.store.finish(KEY, [{'number': 1, 'state': 'done', 'error': None}], 14)
+        self.assertTrue(self.store.propose_again(KEY))
+        job = self.store.get(KEY)
+        self.assertEqual((job['state'], self.store.spec(KEY)['propose']), ('queued', True))
+        self.assertEqual(self.store.claim_next(), KEY)
+        self.store.purge(KEY)
+        self.store.update(KEY, state='done')
+        self.assertFalse(self.store.propose_again(KEY))
+
     def test_same_key_with_other_parts_is_a_conflict(self):
         self.store.create(KEY, spec())
         with self.assertRaises(Conflict):
@@ -151,6 +230,9 @@ class Api(unittest.TestCase):
         self.assertEqual((answer.status_code, answer.content), (206, b'bytes'))
         self.assertEqual(self.http.get(base + '/previews/1', headers={'Authorization': 'x'}).status_code, 401)
         self.assertEqual(self.http.get('/v1/clips/' + KEY).status_code, 404)    # separate from highlight clips
+        self.assertEqual(self.http.post(base + '/propose').json()['state'], 'queued')
+        self.assertEqual(self.http.get(base + '/previews/1').status_code, 206)   # still served while proposing
+        self.assertEqual(self.http.post(base + '/propose').json()['state'], 'queued')    # asked twice
 
 
 if __name__ == '__main__':

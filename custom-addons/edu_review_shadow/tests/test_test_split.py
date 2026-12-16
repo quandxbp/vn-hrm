@@ -31,16 +31,23 @@ class TestSpeakingTestSplit(ShadowBase):
     def step(self, job):
         job._advance(time.monotonic() + 600)
 
-    def ready_preview(self, durations=(1654.5, 1845.4)):
+    def ready_preview(self, durations=(1654.5, 1845.4), state='done', proposal=None):
         self.session.test_split_request_preview()
         job = self.Job.search([('session_id', '=', self.session.id)], limit=1)
         self.step(job)
-        self.worker.jobs[job.job_key].update(state='done', result={
-            'expires': (fields.Datetime.now() + timedelta(days=14)).timestamp(),
-            'previews': [{'number': n, 'state': 'done', 'error': None, 'size': 9, 'duration': d}
-                         for n, d in enumerate(durations, 1)]})
+        result = {'expires': (fields.Datetime.now() + timedelta(days=14)).timestamp(),
+                  'previews': [{'number': n, 'state': 'done', 'error': None, 'size': 9, 'duration': d}
+                               for n, d in enumerate(durations, 1)]}
+        if proposal is not None:
+            result['proposal'] = proposal
+        self.worker.jobs[job.job_key].update(state=state, result=result)
         self.step(job)
         return job
+
+    def finish_proposal(self, job, proposal):
+        self.worker.jobs[job.job_key]['state'] = 'done'
+        self.worker.jobs[job.job_key]['result']['proposal'] = proposal
+        self.step(job)
 
     def test_preview_is_made_once_for_all_parts(self):
         data = self.session.test_split_data()
@@ -54,7 +61,7 @@ class TestSpeakingTestSplit(ShadowBase):
         self.step(job)
         sent = self.worker.jobs[job.job_key]
         self.assertEqual([p['number'] for p in sent['spec']['parts']], [1, 2])
-        self.assertEqual(set(sent['spec']), {'parts'})
+        self.assertEqual(sent['spec']['propose'], True)          # the AI proposal comes with every new preview
         self.assertEqual(sent['data'], {1: VIDEO, 2: VIDEO})
         self.assertTrue(all(path.startswith('/v1/splits/') for _method, path in self.worker.calls))
         self.assertEqual(job.state, 'waiting')
@@ -142,6 +149,68 @@ class TestSpeakingTestSplit(ShadowBase):
         self.session.session_type = 'lesson'
         with self.assertRaises(UserError):
             self.session.action_open_test_split()
+
+    def test_ai_proposal_arrives_after_the_previews(self):
+        anna = self.env['edu.student'].create({'name_vi': 'Anna'})
+        job = self.ready_preview(state='running', proposal={'state': 'running'})
+        self.assertEqual((job.state, job.proposal_state), ('done', 'waiting'))
+        data = self.session.test_split_data()
+        self.assertTrue(data['preview']['available'] and data['proposal']['pending'])    # watch while the AI works
+        self.assertIn('AI đang nghe video', data['proposal']['status'])
+        self.assertEqual(self.Job.search([('state', '=', 'done'), ('proposal_state', '=', 'waiting')]), job)
+        self.finish_proposal(job, {'state': 'done', 'voices': True, 'segments': [
+            segment(1, 230.6, 1, 638.7, heard_name=anna.name.title(), closed=True),
+            segment(1, 1621.8, 2, 408.6, heard_name='Daisy', closed=True),
+            segment(2, 420.4, 2, 868.9, heard_name='Nobody / Anna', closed=False)]})
+        data = self.session.test_split_data()
+        self.assertEqual(job.proposal_state, 'done')
+        self.assertFalse(data['proposal']['pending'])
+        self.assertIn('AI đề xuất 3 đoạn', data['proposal']['status'])
+        rows = data['proposal']['segments']
+        self.assertEqual([(r['student_id'], r['heard_name'], r['closed']) for r in rows], [
+            (anna.id, 'Anna', True), (False, 'Daisy', True), (anna.id, 'Nobody / Anna', False)])
+        self.assertFalse(self.session.test_segment_ids)          # nothing is saved before giáo vụ checks
+        self.assertEqual(self.session.read(['student_hours', 'teacher_hours', 'attendee_ids'])[0], self.billing)
+        self.session.test_split_save([{k: r[k] for k in ('student_id', 'heard_name', 'start_part', 'start_seconds',
+                                                         'end_part', 'end_seconds')} for r in rows])
+        self.assertEqual(self.session.test_segment_count, 3)
+
+    def test_a_failed_proposal_keeps_the_previews(self):
+        job = self.ready_preview(state='running', proposal={'state': 'running'})
+        self.finish_proposal(job, {'state': 'failed', 'error': 'no_segments'})
+        data = self.session.test_split_data()
+        self.assertTrue(data['preview']['available'])
+        self.assertEqual(data['proposal']['segments'], [])
+        self.assertIn('không nghe thấy câu hỏi tên', data['proposal']['status'])
+        self.assertTrue(data['proposal']['can_request'])
+        self.worker.jobs[job.job_key]['state'] = 'done'
+        self.session.test_split_request_proposal()               # ask again on the same previews
+        self.assertEqual(job.proposal_state, 'waiting')
+        self.assertIn(('POST', '/v1/splits/%s/propose' % job.job_key), self.worker.calls)
+        self.assertEqual(self.Job.search_count([('session_id', '=', self.session.id)]), 1)
+
+    def test_a_preview_made_before_the_ai_can_ask_for_it(self):
+        job = self.ready_preview()
+        job.write({'proposal_state': False})                    # as job 1 on .128, made on 16/12 before the AI
+        self.assertTrue(self.session.test_split_data()['proposal']['can_request'])
+        self.session.test_split_request_proposal()
+        self.session.test_split_request_proposal()               # double click: one request
+        self.assertEqual(self.worker.calls.count(('POST', '/v1/splits/%s/propose' % job.job_key)), 1)
+        self.assertEqual(self.worker.jobs[job.job_key]['spec']['propose'], True)
+        self.finish_proposal(job, {'state': 'done', 'voices': False, 'segments': [segment(1, 10, 1, 300, heard_name='Ken')]})
+        self.assertEqual(job.proposal_state, 'done')
+        self.assertTrue(self.session.test_split_data()['preview']['available'])
+
+    def test_a_worker_without_the_ai_fails_only_the_proposal(self):
+        job = self.ready_preview()                              # done, no 'proposal' in the result
+        self.assertEqual((job.state, job.proposal_state, job.proposal_error), ('done', 'failed', 'proposal_missing'))
+        self.assertTrue(self.session.test_split_data()['preview']['available'])
+
+    def test_a_lost_worker_job_fails_only_the_proposal(self):
+        job = self.ready_preview(state='running', proposal={'state': 'running'})
+        del self.worker.jobs[job.job_key]
+        self.step(job)
+        self.assertEqual((job.state, job.proposal_state, job.proposal_error), ('done', 'failed', 'worker_job_missing'))
 
     def test_switched_off_cron_refuses_new_previews(self):
         self.env.ref('edu_review_shadow.cron_split_previews').active = False

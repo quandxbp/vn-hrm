@@ -17,6 +17,10 @@ LLM_FILE = 'llm-v8.json'  # bump when synthesis logic changes; ASR/visual/map ca
 STUDENT_FILE = 'students-v1.json'   # per-student review (needs speaker diarization)
 
 
+# One heavy AI job at a time on the worker: a review job or a Speaking Test split proposal.
+HEAVY = threading.Lock()
+
+
 class Cancelled(Exception):
     pass
 

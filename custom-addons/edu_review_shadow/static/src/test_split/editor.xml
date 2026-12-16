@@ -25,6 +25,22 @@
                     </button>
                 </div>
 
+                <div t-if="state.data.proposal.status or state.data.proposal.can_request"
+                     t-attf-class="alert {{ state.data.proposal.state === 'failed' ? 'alert-warning' : 'alert-light border' }} d-flex flex-wrap align-items-center gap-2 py-2 o_split_proposal"
+                     role="status">
+                    <i t-if="state.data.proposal.pending" class="fa fa-spinner fa-spin"/>
+                    <i t-else="" class="fa fa-magic" aria-hidden="true"/>
+                    <span class="me-auto" t-esc="state.data.proposal.status or 'AI có thể nghe video và đề xuất sẵn một đoạn cho mỗi học sinh.'"/>
+                    <button t-if="state.data.proposal.can_request" class="btn btn-sm btn-secondary"
+                            t-att-disabled="state.busy" t-on-click="requestProposal">
+                        <i class="fa fa-magic me-1"/>AI đề xuất các đoạn
+                    </button>
+                    <button t-if="state.data.proposal.segments.length and state.data.segments.length"
+                            class="btn btn-sm btn-outline-secondary" t-att-disabled="state.busy" t-on-click="useProposal">
+                        Dùng đề xuất AI
+                    </button>
+                </div>
+
                 <div t-if="!ready" class="text-muted p-3">
                     Cần bản xem trước để biết thời lượng từng phần video trước khi chia đoạn.
                 </div>
@@ -73,6 +89,10 @@
                         <div class="o_split_playhead" t-attf-style="left:{{ percent(state.time) }}%"/>
                     </div>
 
+                    <div t-if="uncheckedCount" class="small text-warning mb-2">
+                        <i class="fa fa-exclamation-triangle me-1"/><t t-esc="uncheckedCount"/> đoạn AI không nghe thấy
+                        lời chào kết thúc (có thể là lượt bị gián đoạn): nghe lại trước khi lưu, xóa nếu không dùng.
+                    </div>
                     <div t-if="unnamedCount" class="small text-warning mb-2">
                         <i class="fa fa-exclamation-triangle me-1"/><t t-esc="unnamedCount"/> đoạn chưa chọn học sinh.
                     </div>
@@ -108,6 +128,13 @@
                                                           placeholder="'Chọn học sinh…'"
                                                           onSelect="(option) => this.onStudentSelect(segment, option)"
                                                           onChange="(params) => this.onStudentChange(segment, params)"/>
+                                            <div t-if="segment.ai" class="small text-muted">
+                                                <span class="badge text-bg-light border">AI đề xuất</span>
+                                                <span t-if="!segment.closed" class="text-warning ms-1">
+                                                    <i class="fa fa-exclamation-triangle" title="Không nghe thấy lời chào kết thúc"/>
+                                                    Kiểm tra
+                                                </span>
+                                            </div>
                                             <div t-if="segment.outdated" class="small text-danger">Lưu trước khi đổi
                                                 link Drive, cần kiểm tra lại mốc.</div>
                                         </td>
