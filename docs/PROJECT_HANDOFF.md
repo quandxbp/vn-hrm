@@ -2,6 +2,19 @@
 
 ## Hiện trạng nhanh — 16/12/2026
 
+**AI đề xuất đoạn Speaking Test · worker .36 và production .128 ngày 16/12** — Commit `e107404` và `86ba08c`, `edu_review_shadow` 17.0.1.12.0.
+- **Worker .36:** cập nhật `app.py`, `splits.py`, `pipeline.py` và thêm `split_ai.py`. Lúc cài worker rảnh. Sau đó thay riêng `split_ai.py` bằng bản sửa `86ba08c`. Backup `E:\KimReview\backups\split-ai-20261216`.
+- **Addon .128:** nâng cấp riêng `edu_review_shadow` bằng 4 file. 25 bảng khớp, phục hồi 27 cron, bundle có nút AI. Backup `C:\KimAcademy\backups\split-ai-20261216`, log `C:\KimAcademy\incoming\split-ai-20261216\result.log`.
+- **Chạy buổi 860 (job 1):**
+  - Lần đầu mất khoảng 22 phút, chỉ ra 8 đoạn, thiếu Lily và Ken.
+    - Lily: Whisper tách "what's" và "your name" cách nhau 10 giây.
+    - Ken: "what's" dính vào câu chào tạm biệt bạn trước.
+  - Bản sửa tìm câu hỏi trên chuỗi từ. Chạy lại bằng transcript đã lưu (dưới 1 phút) ra đủ 10 đoạn, khớp bước 0.
+  - Đoạn 1 (lượt Lisa bị gián đoạn) có cảnh báo Kiểm tra. Hai tên cần giáo vụ sửa: Denzi (là Daisy), Hand (không rõ tên).
+  - Chưa chọn sẵn học sinh nào vì không tên nào khớp đúng một học sinh. Chưa lưu đoạn nào, giáo vụ kiểm tra rồi lưu.
+- **Kiểm tra:** worker 77 test đạt. Odoo 519/519 trên DB thử .105 (DB đã xóa). Chưa mở giao diện bằng trình duyệt.
+- **Lưu ý:** transcript buổi 860 nằm trong thư mục job trên .36 và trong scratchpad D: (không commit), hết hạn cùng job ngày 30/12.
+
 **Tách bài Speaking Test, bước 1 · production .128 ngày 16/12** — Nâng cấp riêng `edu_review_shadow` 17.0.1.11.0 bằng 11 file của `f3a07ef`. Bốn file sửa trên .128 trùng đúng bản trước commit, không gửi file test. Worker .36 cài từ 15/12.
 - **Kết quả:** 25 bảng khớp, phục hồi 26 cron và cờ video/Zalo, bật thêm `cron_split_previews` (27 cron). Bundle có `edu_test_split_editor`, CSS không lỗi, Zalo không khởi động lại. Log nâng cấp chỉ có cảnh báo cũ.
 - **Lần chạy đầu hỏng trước khi dừng web:** chạy `Apply.ps1` qua `-Command ... *>&1` làm stderr của docker thành lỗi. Source/DB không đổi nhưng cron và cờ bị tạm dừng khoảng 3 phút cho tới khi chạy `resume.py` tay. Tệp lần đầu đổi tên `-attempt1`. Lần hai chạy `powershell -File` (như các lần trước) thì đạt. Không chạy script phát hành bằng `-Command ... *>&1`.
