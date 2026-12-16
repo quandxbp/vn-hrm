@@ -49,14 +49,21 @@ class Proposal(unittest.TestCase):
             (10, "what's your name"), (14, 'Bane'), (300, 'amazing job today Ben bye')])}}
         self.assertEqual(rows(split_ai.propose(parts, {1: None}))[0][4], 'Ben / Bane')
 
-    def test_the_teacher_is_the_dominant_voice(self):
-        lines = [(10, "what's your name"), (14, 'Tom'), (200, 'good job Tom bye'),
-                 (250, "what's your name")]          # a child asking back must not open a new turn
+    def test_a_question_asked_back_soon_after_does_not_open_a_turn(self):
+        lines = [(10, "what's your name"), (14, 'Tom'), (30, "what's your name"), (200, 'good job Tom bye')]
         parts = {1: {'duration': 400, 'segments': transcript(lines)}}
-        speakers = {1: [[0, 249, 'A'], [249, 260, 'B']]}
-        found = split_ai.propose(parts, speakers)
+        found = split_ai.propose(parts, {1: [[0, 25, 'A'], [25, 40, 'B'], [40, 400, 'A']]})
         self.assertTrue(found['voices'])
-        self.assertEqual(len(found['segments']), 1)
+        self.assertEqual(rows(found), [(1, 8.0, 1, 204.5, 'Tom', True)])
+
+    def test_the_question_split_by_whisper_or_glued_to_a_goodbye(self):
+        # as on session 860 (16/12): "what's" ... 10 s ... "your name", and "bye bye ... what's" in one turn
+        parts = {1: {'duration': 1200, 'segments': transcript([
+            (100, "what's"), (110, 'your name'), (114, 'okay Lily Lily'), (300, 'amazing job today Lily'),
+            (304, "see you bye bye okay nice one what's"), (325, 'your name Ken okay Ken'),
+            (700, 'good job Ken bye')])}}
+        self.assertEqual(rows(split_ai.propose(parts, {1: None})), [
+            (1, 98.0, 1, 309.0, 'Lily', True), (1, 309.0, 1, 704.5, 'Ken', True)])
 
     def test_nothing_found_without_the_name_question(self):
         parts = {1: {'duration': 300, 'segments': transcript([(10, 'hello class open your books')])}}

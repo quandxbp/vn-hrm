@@ -2,8 +2,10 @@
 
 Built from the step 0 spike on session 860 (15/12/2026). Children's voices are faint, so the teacher's
 script carries the split: each turn opens with "what's your name" (the teacher repeats the name) and
-closes with "... amazing job today <name> ... see you next time, bye bye". The teacher is the dominant
-voice of each part when diarization works; without it every turn counts.
+closes with "... amazing job today <name> ... see you next time, bye bye". The name question is found on the
+word stream whoever speaks it (diarization of faint children is not reliable enough to filter it: on session 860
+it would drop a student); the closing must come from the teacher, the dominant voice of each part, when
+diarization works.
 
 Input: Whisper words and speaker turns per part. Output: time marks and heard names only, never
 transcript text (children's speech stays on the worker and goes with the job).
@@ -28,6 +30,7 @@ CLOSE_AFTER = 60       # a "bye" sooner than this after the opening is a greetin
 GREETING_GAP = 12      # a greeting this close before the name question is part of the same turn
 LEAD, TAIL = 2.0, 1.0  # seconds kept before the opening and after the closing
 MIN_SECONDS = 5
+ASK_GAP = 15          # "what's" ... "your name" may be split by a pause this long
 
 
 def mark_teacher(turns):
@@ -56,46 +59,75 @@ def _heard(opening, closing):
     return ' / '.join(names)
 
 
-def segments(turns, durations):
+def _tokens(parts):
+    """{part: [(start, end, word)]}: Whisper words, or the words of a segment spread evenly over it."""
+    out = {}
+    for number, part in parts.items():
+        words = []
+        for seg in part['segments']:
+            if seg.get('words'):
+                words += [(w0, w1, w) for w0, w1, w in seg['words']]
+            else:
+                pieces = seg['text'].split()
+                step = (seg['end'] - seg['start']) / max(1, len(pieces))
+                words += [(seg['start'] + k * step, seg['start'] + (k + 1) * step, w) for k, w in enumerate(pieces)]
+        out[number] = [(w0, w1, re.sub(r"[^a-z']", '', w.lower().replace('\u2019', "'")), w)
+                       for w0, w1, w in sorted(words)]
+    return out
+
+
+def openings(tokens):
+    """[(part, time, names heard)]: every "(what's / what is) your name", even when Whisper splits it over
+    several turns ("what's" ... 10 s ... "your name") or glues it to the previous goodbye."""
+    found = []
+    for number in sorted(tokens):
+        words = tokens[number]
+        for i in range(1, len(words)):
+            if words[i][2] != 'name' or words[i - 1][2] != 'your':
+                continue
+            at = words[i - 1][0]
+            for j in (i - 2, i - 3):
+                if j >= 0 and words[j][2] in ("what's", 'whats', 'what') and at - words[j][0] <= ASK_GAP:
+                    at = words[j][0]
+                    break
+            if found and found[-1][0] == number and at - found[-1][1] < MERGE_SECONDS:
+                continue
+            heard = [w for t0, _t1, _n, w in words[i + 1:i + 12] if t0 - words[i][1] <= 20]
+            found.append((number, at, _names(' '.join(heard))))
+    return found
+
+
+def segments(turns, durations, tokens):
     """[{start_part, start_seconds, end_part, end_seconds, heard_name, closed}] in recording order."""
     order = sorted(turns, key=lambda t: (t['part'], t['start']))
     numbers = sorted(durations)
-    opens = []
-    for i, t in enumerate(order):
-        if t['teacher'] and NAME_Q.search(t['text']):
-            if opens and t['part'] == order[opens[-1]]['part'] and t['start'] - order[opens[-1]]['start'] < MERGE_SECONDS:
-                continue
-            opens.append(i)
+    opens = openings(tokens)
     out = []
-    for k, i in enumerate(opens):
-        body = order[i:opens[k + 1] if k + 1 < len(opens) else len(order)]
-        first = order[i]
-        begin = first['start']
-        for t in reversed(order[max(0, i - 3):i]):
-            if (t['part'] == first['part'] and begin - t['end'] < GREETING_GAP and OPEN.search(t['text'])
-                    and not BYE.search(t['text'])):
+    for k, (part, at, heard) in enumerate(opens):
+        nxt = opens[k + 1] if k + 1 < len(opens) else None
+        limit = (nxt[0], nxt[1] - LEAD) if nxt else (numbers[-1], durations[numbers[-1]])
+        body = [t for t in order if (part, at) <= (t['part'], t['start']) < limit]
+        begin = at
+        for t in order:
+            if (t['part'] == part and begin - t['end'] < GREETING_GAP and t['start'] < begin
+                    and OPEN.search(t['text']) and not BYE.search(t['text'])):
                 begin = t['start']
+        before = [t for t in order if t['part'] == part and t['start'] < at <= t['end']]   # glued to a goodbye
         close = next((t for t in body if t['teacher'] and BYE.search(t['text'])
-                      and (t['part'] > first['part'] or t['start'] > first['start'] + CLOSE_AFTER)), None)
-        last = close or body[-1]
-        heard = []
-        for t in body[:8]:
-            if t['part'] != first['part'] or t['start'] - first['start'] > 20:
-                break
-            # Without voices the answer often joins the question in one turn: only words after it count.
-            heard += _names(t['text'][NAME_Q.search(t['text']).end():] if t is first else t['text'])
-        opening = max(set(heard), key=heard.count) if heard else None
+                      and (t['part'] > part or t['start'] > at + CLOSE_AFTER)), None)
+        last = close or (body[-1] if body else (before[0] if before else None))
+        if last is None:
+            continue
+        end = (last['part'], last['end'] + TAIL)
+        end = min(end, limit, (last['part'], durations.get(last['part'], end[1])))
         match = CLOSE_NAME.search(close['text']) if close else None
         closing = match.group(1) if match and match.group(1).lower() not in STOP else None
-        row = {'start_part': first['part'], 'start_seconds': round(max(0.0, begin - LEAD), 1),
-               'end_part': last['part'],
-               'end_seconds': round(min(last['end'] + TAIL, durations.get(last['part'], last['end'] + TAIL)), 1),
+        opening = max(set(heard), key=heard.count) if heard else None
+        row = {'start_part': part, 'start_seconds': round(max(0.0, begin - LEAD), 1),
+               'end_part': end[0], 'end_seconds': round(end[1], 1),
                'heard_name': _heard(opening, closing), 'closed': bool(close)}
         if out and (out[-1]['end_part'], out[-1]['end_seconds']) > (row['start_part'], row['start_seconds']):
-            if out[-1]['end_part'] == row['start_part']:
-                row['start_seconds'] = out[-1]['end_seconds']
-            else:
-                out[-1].update(end_part=row['start_part'], end_seconds=row['start_seconds'])
+            row['start_part'], row['start_seconds'] = out[-1]['end_part'], out[-1]['end_seconds']
         if _length(row, numbers, durations) >= MIN_SECONDS:
             out.append(row)
     return out
@@ -114,4 +146,5 @@ def propose(parts, speakers):
     voices = all(isinstance(speakers.get(n), list) for n in parts)
     turns = build_turns(parts, {n: speakers[n] if voices else [] for n in parts}) or []
     mark_teacher(turns)
-    return {'segments': segments(turns, {n: p['duration'] for n, p in parts.items()}), 'voices': voices}
+    durations = {n: p['duration'] for n, p in parts.items()}
+    return {'segments': segments(turns, durations, _tokens(parts)), 'voices': voices}
