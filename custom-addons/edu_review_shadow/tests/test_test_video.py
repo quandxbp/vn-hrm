@@ -1,0 +1,281 @@
+"""Speaking Test split, step 2: cut by the (fake) worker, published on a fake YouTube. No network, no real upload."""
+import re
+from unittest.mock import patch
+
+from odoo.exceptions import UserError, ValidationError
+from odoo.tests import tagged
+
+from odoo.addons.edu_video.models.job import TransferError
+from odoo.addons.edu_review_shadow.models import test_video as video_module
+
+from .test_shadow import VIDEO, Response
+from .test_test_split import SplitBase, segment
+
+UPLOAD = 'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=%s'
+
+
+class FakeYouTube:
+    """Channels, resumable uploads, playlists and playlist items, in memory."""
+
+    def __init__(self):
+        self.calls, self.uploads, self.videos, self.playlists, self.items = [], {}, [], {}, []
+        self.fail = {}          # (method, url start) -> TransferError to raise once
+
+    def __call__(self, record, service, method, url, **kwargs):
+        assert service == 'youtube'
+        self.calls.append((method, url.split('?')[0]))
+        for (m, start), error in list(self.fail.items()):
+            if m == method and url.startswith(start):
+                del self.fail[(m, start)]
+                raise error
+        params = kwargs.get('params') or {}
+        if url.endswith('/channels'):
+            return Response(200, {'items': [{'id': 'UC-test-channel'}]})
+        if method == 'POST' and url.startswith('https://www.googleapis.com/upload/'):
+            upload_id = 'u%s' % (len(self.uploads) + 1)
+            self.uploads[upload_id] = {'meta': kwargs['json'], 'data': b'',
+                                       'size': int(kwargs['headers']['X-Upload-Content-Length'])}
+            return Response(200, {}, headers={'Location': UPLOAD % upload_id})
+        if method == 'PUT':
+            upload = self.uploads[url.rsplit('=', 1)[1]]
+            span = kwargs['headers']['Content-Range']
+            if not span.startswith('bytes */'):
+                start = int(re.match(r'bytes (\d+)-', span).group(1))
+                assert start == len(upload['data'])
+                upload['data'] += kwargs['data']
+            if len(upload['data']) == upload['size']:
+                video_id = upload.setdefault('id', 'video%06d' % (len(self.videos) + 1))
+                if video_id not in self.videos:
+                    self.videos.append(video_id)
+                return Response(200, {'id': video_id})
+            headers = {'Range': 'bytes=0-%s' % (len(upload['data']) - 1)} if upload['data'] else {}
+            return Response(308, {}, headers=headers)
+        if url.endswith('/playlists') and method == 'GET':
+            return Response(200, {'items': [{'id': pid, 'snippet': {'title': t}} for pid, t in self.playlists.items()]})
+        if url.endswith('/playlists'):
+            playlist_id = 'PLtest%08d' % (len(self.playlists) + 1)
+            self.playlists[playlist_id] = kwargs['json']['snippet']['title']
+            return Response(200, {'id': playlist_id})
+        if url.endswith('/playlistItems') and method == 'GET':
+            return Response(200, {'items': [{'id': i} for i, p, v in self.items
+                                            if p == params['playlistId'] and v == params['videoId']]})
+        if url.endswith('/playlistItems'):
+            snippet = kwargs['json']['snippet']
+            self.items.append(('item%s' % len(self.items), snippet['playlistId'], snippet['resourceId']['videoId']))
+            return Response(200, {'id': self.items[-1][0]})
+        raise AssertionError('unexpected YouTube call %s %s' % (method, url))
+
+
+@tagged('post_install', '-at_install')
+class TestSpeakingTestVideos(SplitBase):
+    def setUp(self):
+        super().setUp()
+        self.youtube = FakeYouTube()
+        p = patch.object(type(self.env['edu.video.job']), '_request', autospec=True, side_effect=self.youtube)
+        p.start()
+        self.addCleanup(p.stop)
+        for name in ('commit', 'rollback'):
+            p = patch.object(type(self.env.cr), name, lambda cr: None)
+            p.start()
+            self.addCleanup(p.stop)
+        p = patch.object(type(self.env['edu.session.test.video']), '_checkpoint', lambda self: None)
+        p.start()
+        self.addCleanup(p.stop)
+        p = patch.object(video_module, 'CHUNK', 256 * 1024)       # four chunks for the 1 MiB fake video
+        p.start()
+        self.addCleanup(p.stop)
+        self.config = self.env.ref('edu_video.config_default').sudo()
+        self.config.write({'state': 'connected', 'drive_state': 'connected', 'channel_id': 'UC-test-channel',
+                           'channel_name': 'Kim Test', 'expected_channel_handle': False, 'processing_enabled': True,
+                           'refresh_token': 'r', 'youtube_refresh_token': 'r',
+                           'youtube_scopes': 'https://www.googleapis.com/auth/youtube.force-ssl'})
+        self.env.ref('edu_review_shadow.cron_test_videos').active = True
+        self.session.teacher_id.teaching_title = 'mr'
+        self.Video = self.env['edu.session.test.video']
+        self.anna = self.env['edu.student'].create({'name_vi': 'Nguyen Anna', 'name_en': 'anna'})
+        self.ben = self.env['edu.student'].create({'name_vi': 'Tran Ben', 'name_en': 'Ben'})
+
+    def saved(self):
+        job = self.ready_preview()
+        self.session.test_split_save([segment(1, 1500, 2, 30, student_id=self.ben.id),
+                                      segment(1, 60, 1, 600, student_id=self.anna.id)])
+        return job
+
+    def cut_done(self, job, failed=()):
+        """The worker finishes every cut it was asked for (except `failed` ids)."""
+        worker = self.worker.jobs[job.job_key]
+        cuts = []
+        for cut in worker['spec']['cuts']:
+            if cut['id'] in failed:
+                cuts.append({'id': cut['id'], 'state': 'failed', 'error': 'cut_failed'})
+            else:
+                self.worker.cut_files[cut['id']] = VIDEO
+                cuts.append({'id': cut['id'], 'state': 'done', 'error': None, 'size': len(VIDEO), 'duration': 540.0})
+        worker['state'] = 'done'
+        worker['result']['cuts'] = cuts
+        self.Video._cron_cuts()
+
+    def publish_all(self, rounds=10):
+        for _round in range(rounds):
+            self.Video._cron_publish()
+
+    def test_cut_needs_saved_segments_with_one_student_each(self):
+        job = self.ready_preview()
+        with self.assertRaisesRegex(UserError, 'lưu các đoạn'):
+            self.session.test_split_cut()
+        self.session.test_split_save([segment(1, 60, 1, 600)])
+        with self.assertRaisesRegex(UserError, 'chưa chọn học sinh'):
+            self.session.test_split_cut()
+        self.session.test_split_save([segment(1, 60, 1, 600, student_id=self.anna.id),
+                                      segment(1, 700, 1, 900, student_id=self.anna.id)])
+        with self.assertRaisesRegex(UserError, 'hơn một đoạn'):
+            self.session.test_split_cut()
+        self.session.test_split_save([segment(1, 60, 1, 600, student_id=self.anna.id),
+                                      segment(1, 1500, 2, 30, student_id=self.ben.id)])
+        data = self.session.test_split_cut()
+        videos = self.Video.search([('session_id', '=', self.session.id)])
+        self.assertEqual(videos.mapped('state'), ['cutting', 'cutting'])
+        self.assertTrue(all(videos.mapped('cut_sent')))
+        sent = self.worker.jobs[job.job_key]['spec']['cuts']
+        self.assertEqual([(c['start_part'], c['start'], c['end_part'], c['end']) for c in sent],
+                         [(1, 60.0, 1, 600.0), (1, 1500.0, 2, 30.0)])
+        self.assertEqual(sorted(c['id'] for c in sent), sorted(videos.mapped('cut_key')))
+        self.assertEqual([s['video']['state'] for s in data['segments']], ['cutting', 'cutting'])
+        self.assertTrue(data['videos']['pending'])
+        self.assertEqual(data['videos']['to_cut'], 0)
+        with self.assertRaisesRegex(UserError, 'Mọi đoạn đã được cắt'):
+            self.session.test_split_cut()
+        self.assertEqual(self.session.read(['student_hours', 'teacher_hours', 'attendee_ids'])[0], self.billing)
+
+    def test_cut_results_and_retry(self):
+        job = self.saved()
+        self.worker.jobs[job.job_key]['state'] = 'running'          # the worker is busy with the proposal
+        self.session.test_split_cut()
+        videos = self.Video.search([('session_id', '=', self.session.id)])
+        self.assertFalse(any(videos.mapped('cut_sent')))            # left for the cron
+        self.worker.jobs[job.job_key]['state'] = 'done'
+        self.Video._cron_cuts()
+        self.assertTrue(all(videos.mapped('cut_sent')))
+        anna = videos.filtered(lambda v: v.student_id == self.anna)
+        self.cut_done(job, failed={anna.cut_key})
+        self.assertEqual(anna.state, 'failed')
+        ben = videos - anna
+        self.assertEqual((ben.state, ben.cut_size, ben.cut_duration), ('cut', len(VIDEO), 540.0))
+        data = self.session.test_split_data()
+        self.assertEqual((data['videos']['to_cut'], data['videos']['to_publish']), (1, 1))
+        rows = {s['student_id']: s['video'] for s in data['segments']}
+        self.assertEqual(rows[self.ben.id]['cut_url'], '/edu-test-split/cut/%s' % ben.id)
+        self.assertTrue(rows[self.anna.id]['can_retry'])
+        self.session.test_split_video_action(anna.id, 'retry')
+        self.assertEqual((anna.state, anna.cut_sent), ('cutting', False))
+        self.Video._cron_cuts()
+        self.cut_done(job)
+        self.assertEqual(anna.state, 'cut')
+
+    def test_publish_in_order_into_one_playlist_and_lock_the_segments(self):
+        job = self.saved()
+        self.session.test_split_cut()
+        self.cut_done(job)
+        with self.assertRaisesRegex(UserError, 'chưa được bật'):
+            self.env.ref('edu_review_shadow.cron_test_videos').active = False
+            self.session.test_split_publish()
+        self.env.ref('edu_review_shadow.cron_test_videos').active = True
+        self.session.test_split_publish()
+        videos = self.Video.search([('session_id', '=', self.session.id)])
+        self.assertEqual(videos.mapped('state'), ['queued', 'queued'])
+        anna, ben = videos
+        self.assertEqual(anna.title, 'KIMENGLISH - SPEAKING TEST - MR SHADOW TEACHER - Anna (01/03/2052)')
+        self.assertIn('Speaking Test của Anna', anna.description)
+        # Published segments keep their marks and student.
+        with self.assertRaisesRegex(ValidationError, 'đã đăng hoặc đang đăng'):
+            self.session.test_split_save([segment(1, 60, 1, 600, student_id=self.anna.id)])
+        with self.assertRaisesRegex(ValidationError, 'đã đăng hoặc đang đăng'):
+            self.session.test_split_save([segment(1, 61, 1, 600, student_id=self.anna.id),
+                                          segment(1, 1500, 2, 30, student_id=self.ben.id)])
+        self.publish_all()
+        self.assertEqual(videos.mapped('state'), ['done', 'done'])
+        self.assertEqual(videos.mapped('playlist_state'), ['done', 'done'])
+        self.assertEqual(videos.mapped('video_url'), ['https://youtu.be/video000001', 'https://youtu.be/video000002'])
+        self.assertEqual([u['data'] for u in self.youtube.uploads.values()], [VIDEO, VIDEO])
+        first = self.youtube.uploads['u1']['meta']
+        self.assertEqual((first['snippet']['title'], first['status']['privacyStatus']), (anna.title, 'public'))
+        self.assertEqual(list(self.youtube.playlists.values()),
+                         ['KIMENGLISH - SPEAKING TEST - MR SHADOW TEACHER - 01/03/2052'])
+        self.assertEqual([v for _i, _p, v in self.youtube.items], ['video000001', 'video000002'])
+        self.assertFalse(anna._path().exists())
+        data = self.session.test_split_data()
+        self.assertTrue(data['videos']['playlist_url'].endswith('PLtest00000001'))
+        self.assertTrue(all(s['video']['locked'] for s in data['segments']))
+        # The same list (another heard name) still saves; the videos stay linked.
+        self.session.test_split_save([segment(1, 60, 1, 600, student_id=self.anna.id, heard_name='Anna'),
+                                      segment(1, 1500, 2, 30, student_id=self.ben.id)])
+        self.assertEqual(len(self.Video.search([('session_id', '=', self.session.id)])), 2)
+        self.assertEqual(self.session.read(['student_hours', 'teacher_hours', 'attendee_ids'])[0], self.billing)
+
+    def test_changed_segment_drops_its_unpublished_cut(self):
+        job = self.saved()
+        self.session.test_split_cut()
+        self.cut_done(job)
+        self.session.test_split_save([segment(1, 62, 1, 600, student_id=self.anna.id),
+                                      segment(1, 1500, 2, 30, student_id=self.ben.id)])
+        videos = self.Video.search([('session_id', '=', self.session.id)])
+        self.assertEqual(videos.student_id, self.ben)
+        self.assertEqual(self.session.test_split_data()['videos']['to_cut'], 1)
+
+    def test_lost_upload_session_needs_a_manager_check(self):
+        job = self.saved()
+        self.session.test_split_cut()
+        self.cut_done(job)
+        self.session.test_split_publish()
+        self.youtube.fail[('PUT', 'https://www.googleapis.com/upload/')] = TransferError('gone', status=404)
+        self.Video._cron_publish()
+        anna = self.Video.search([('session_id', '=', self.session.id)], limit=1)
+        self.assertEqual(anna.state, 'uncertain')
+        self.assertIn('Kiểm tra kênh YouTube', anna.error)
+        self.Video._cron_publish()
+        self.assertEqual(len(self.youtube.uploads), 2)        # Ben goes on; Anna waits for the manager
+        self.session.test_split_video_action(anna.id, 'restart')
+        self.assertEqual((anna.state, anna.sudo().upload_url), ('queued', False))
+        self.publish_all()
+        self.assertEqual(anna.state, 'done')
+
+    def test_quota_waits_for_the_next_day(self):
+        job = self.saved()
+        self.session.test_split_cut()
+        self.cut_done(job)
+        self.session.test_split_publish()
+        self.youtube.fail[('POST', 'https://www.googleapis.com/upload/')] = TransferError(
+            'quota', status=403, reason='uploadLimitExceeded')
+        self.Video._cron_publish()
+        videos = self.Video.search([('session_id', '=', self.session.id)])
+        self.assertEqual(videos.mapped('state'), ['uploading', 'queued'])
+        self.assertEqual(videos[0].error, 'quota')
+        self.assertGreater(videos[0].next_attempt, videos[0].write_date)
+        self.assertIn('hạn mức', self.session.test_split_data()['segments'][0]['video']['status'])
+        self.Video._cron_publish()
+        self.assertEqual(len(self.youtube.uploads), 0)          # nothing is tried before the quota is back
+
+    def test_publish_needs_the_youtube_connection_and_background_processing(self):
+        job = self.saved()
+        self.session.test_split_cut()
+        self.cut_done(job)
+        self.config.processing_enabled = False
+        with self.assertRaisesRegex(UserError, 'Xử lý video nền'):
+            self.session.test_split_publish()
+        self.config.processing_enabled = True
+        self.config.youtube_scopes = 'https://www.googleapis.com/auth/youtube.upload'
+        with self.assertRaisesRegex(UserError, 'playlist'):
+            self.session.test_split_publish()
+        self.config.youtube_scopes = 'https://www.googleapis.com/auth/youtube.force-ssl'
+        self.session.test_split_publish()
+        self.config.processing_enabled = False                  # paused (deploy): nothing is sent
+        self.Video._cron_publish()
+        self.assertFalse(self.youtube.calls)
+
+    def test_expired_preview_fails_the_cut(self):
+        job = self.saved()
+        self.worker.jobs[job.job_key]['state'] = 'running'
+        self.session.test_split_cut()
+        job.expires_at = job.expires_at.replace(year=2000)
+        self.Video._cron_cuts()
+        self.assertEqual(set(self.Video.search([('session_id', '=', self.session.id)]).mapped('state')), {'failed'})

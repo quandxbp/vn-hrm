@@ -174,6 +174,89 @@ class SplitJobs(unittest.TestCase):
         self.store.update(KEY, state='done')
         self.assertFalse(self.store.propose_again(KEY))
 
+    # ---------------------------------------------------------------- step 2: cut one video per student
+    def cut(self, cut_id='a' * 16, start_part=1, start=10, end_part=1, end=70):
+        return {'id': cut_id, 'start_part': start_part, 'start': start, 'end_part': end_part, 'end': end}
+
+    def finished(self, proposal=None):
+        self.queued()
+        self.store.preview_path(KEY, 1).write_bytes(b'mp4')
+        self.store.preview_path(KEY, 2).write_bytes(b'mp4')
+        self.store.finish(KEY, [{'number': n, 'state': 'done', 'error': None} for n in (1, 2)], 14, proposal)
+
+    def test_cut_list_is_checked(self):
+        self.assertTrue(splits.validate_split_spec(dict(spec(), cuts=[self.cut(), self.cut('b' * 16, 1, 600, 2, 30.5)])))
+        for bad in ([], [self.cut('A' * 16)], [self.cut(start_part=3)], [self.cut(start=70, end=10)],
+                    [self.cut(start_part=2, end_part=1)], [self.cut(), self.cut()], [dict(self.cut(), extra=1)],
+                    [self.cut(start=float('nan'))], [self.cut(start=True)]):
+            with self.assertRaises(ValueError):
+                splits.validate_split_spec(dict(spec(), cuts=bad))
+
+    def test_cuts_are_queued_only_on_a_job_with_its_sources(self):
+        self.queued()
+        self.assertEqual(self.store.request_cuts(KEY, [self.cut()]), 'busy')     # the runner has the spec
+        self.store.finish(KEY, [{'number': 1, 'state': 'done', 'error': None}], 14)
+        expires = self.store.get(KEY)['result']['expires']
+        self.assertTrue(self.store.request_cuts(KEY, [self.cut()]))
+        self.assertTrue(self.store.request_cuts(KEY, [self.cut('b' * 16)]))       # still queued: added
+        self.assertTrue(self.store.request_cuts(KEY, [self.cut()]))               # asked twice
+        job = self.store.get(KEY)
+        self.assertEqual(job['state'], 'queued')
+        self.assertEqual(job['result']['expires'], expires)
+        self.assertEqual([c['id'] for c in self.store.spec(KEY)['cuts']], ['a' * 16, 'b' * 16])
+        with self.assertRaises(ValueError):
+            self.store.request_cuts(KEY, [self.cut(start_part=7)])
+        self.store.purge(KEY)
+        self.assertFalse(self.store.request_cuts(KEY, [self.cut()]))
+
+    def test_segment_pieces_over_the_parts(self):
+        durations = {1: 1600.0, 2: 1800.0, 3: 900.0}
+        self.assertEqual(splits.pieces(self.cut(start=10, end=70), [1, 2, 3], durations), [(1, 10, 70)])
+        self.assertEqual(splits.pieces(self.cut(start=1620 - 400, end_part=2, end=408), [1, 2, 3], durations),
+                         [(1, 1220, 1600.0), (2, 0, 408)])
+        self.assertEqual(splits.pieces(self.cut(start=1599.8, end_part=2, end=60), [1, 2, 3], durations),
+                         [(2, 0, 60)])          # a sliver at the joint is dropped
+
+    def test_cuts_run_and_keep_the_proposal_and_the_deadline(self):
+        proposal = {'state': 'done', 'segments': [{'start_part': 1}], 'voices': True}
+        self.finished(proposal)
+        expires = self.store.get(KEY)['result']['expires']
+        cuts = [self.cut(), self.cut('b' * 16, 1, 1500, 2, 30), self.cut('c' * 16, 2, 50, 2, 52)]
+        self.assertTrue(self.store.request_cuts(KEY, cuts))
+        self.assertEqual(self.store.claim_next(), KEY)
+        joined, single = [], []
+
+        def write(out):
+            out.write_bytes(b'cut')
+        with unittest.mock.patch.object(splits.clips, 'cut', side_effect=lambda v, out, s, e, t: (single.append((s, e)), write(out))),                 unittest.mock.patch.object(splits, 'join', side_effect=lambda src, out, t: (joined.append(
+                    [(Path(v).name, s, e, a) for v, s, e, a in src]), write(out))),                 unittest.mock.patch.object(media, 'probe', return_value={'duration': 1600, 'has_audio': True}),                 unittest.mock.patch.object(splits, 'propose') as propose:
+            splits.run(self.store, SETTINGS, KEY)
+        propose.assert_not_called()
+        job = self.store.get(KEY)
+        self.assertEqual((job['state'], job['result']['proposal'], job['result']['expires']), ('done', proposal, expires))
+        self.assertEqual([(c['id'][0], c['state'], c['error']) for c in job['result']['cuts']],
+                         [('a', 'done', None), ('b', 'done', None), ('c', 'failed', 'bad_length')])
+        self.assertEqual(single, [(10, 70)])
+        self.assertEqual(joined, [[('part-01.video', 1500, 1600, True), ('part-02.video', 0, 30, True)]])
+        self.assertTrue(self.store.cut_path(KEY, 'a' * 16).exists())
+        self.assertTrue(self.store.part_path(KEY, 2).exists())     # sources stay for later cuts
+
+    def test_a_cut_made_before_is_not_cut_again(self):
+        self.finished()
+        self.store.cut_path(KEY, 'a' * 16).write_bytes(b'cut')
+        self.store.request_cuts(KEY, [self.cut()])
+        self.store.claim_next()
+        with unittest.mock.patch.object(splits.clips, 'cut') as cut, \
+                unittest.mock.patch.object(media, 'probe', return_value={'duration': 60, 'has_audio': True}):
+            splits.run(self.store, SETTINGS, KEY)
+        cut.assert_not_called()
+        self.assertEqual(self.store.get(KEY)['result']['cuts'][0]['state'], 'done')
+
+    def test_propose_again_redoes_only_the_proposal(self):
+        self.finished({'state': 'failed', 'error': 'no_segments'})
+        self.store.propose_again(KEY)
+        self.assertNotIn('proposal', self.store.get(KEY)['result'])
+
     def test_same_key_with_other_parts_is_a_conflict(self):
         self.store.create(KEY, spec())
         with self.assertRaises(Conflict):
@@ -201,6 +284,23 @@ class RealPreview(unittest.TestCase):
                             '-c:v', 'libx264', str(small)], check=True)
             splits.preview(small, out, 2)                      # never enlarged; no audio is fine
             self.assertFalse(media.probe(out)['has_audio'])
+
+
+@unittest.skipUnless(HAS_FFMPEG, 'ffmpeg/ffprobe not available')
+class RealJoin(unittest.TestCase):
+    def test_two_parts_become_one_video_with_sound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first, second, out = Path(tmp) / 'a.mp4', Path(tmp) / 'b.mp4', Path(tmp) / 'cut.mp4'
+            subprocess.run([media.BIN['ffmpeg'], '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=1280x720:r=25:d=12',
+                            '-f', 'lavfi', '-i', 'sine=frequency=440:duration=12', '-c:v', 'libx264', '-c:a', 'aac',
+                            str(first)], check=True)
+            subprocess.run([media.BIN['ffmpeg'], '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=640x360:r=30:d=10',
+                            '-c:v', 'libx264', str(second)], check=True)        # other size, no sound
+            splits.join([(first, 5, 12, True), (second, 0, 6, False)], out, 2)
+            info = media.probe(out)
+            self.assertAlmostEqual(info['duration'], 13, delta=0.3)
+            self.assertTrue(info['has_audio'])
+            self.assertEqual(splits._size(out), (1280, 720))
 
 
 @unittest.skipUnless(HAS_API, 'fastapi/httpx not available')
@@ -233,6 +333,25 @@ class Api(unittest.TestCase):
         self.assertEqual(self.http.post(base + '/propose').json()['state'], 'queued')
         self.assertEqual(self.http.get(base + '/previews/1').status_code, 206)   # still served while proposing
         self.assertEqual(self.http.post(base + '/propose').json()['state'], 'queued')    # asked twice
+
+    def test_cut_routes(self):
+        base, data = '/v1/splits/' + KEY, b'0123456789'
+        self.http.put(base, json={'parts': [part(1, data)]})
+        self.http.put(base + '/parts/1', content=data, headers={'Content-Range': 'bytes 0-9/10'})
+        self.http.post(base + '/start')
+        cut = {'id': 'a' * 16, 'start_part': 1, 'start': 0, 'end_part': 1, 'end': 9}
+        self.app.split_store.claim_next()
+        self.assertEqual(self.http.post(base + '/cuts', json={'cuts': [cut]}).status_code, 409)     # running
+        self.app.split_store.finish(KEY, [{'number': 1, 'state': 'done', 'error': None}], 14)
+        self.assertEqual(self.http.post(base + '/cuts', json={'cuts': [dict(cut, start_part=2)]}).status_code, 422)
+        self.assertEqual(self.http.post(base + '/cuts', json=[]).status_code, 422)
+        self.assertEqual(self.http.post(base + '/cuts', json={'cuts': [cut]}).json()['state'], 'queued')
+        self.assertEqual(self.http.get(base + '/cuts/' + 'a' * 16).status_code, 404)
+        self.app.split_store.cut_path(KEY, 'a' * 16).write_bytes(b'cut-bytes')
+        self.assertEqual(self.http.get(base + '/cuts/' + 'a' * 16).content, b'cut-bytes')
+        self.assertEqual(self.http.get(base + '/cuts/..%2Fx').status_code, 404)
+        self.assertEqual(self.http.get(base + '/cuts/' + 'A' * 16).status_code, 400)
+        self.assertEqual(self.http.post('/v1/splits/split-1-0000000000000000/cuts', json={'cuts': [cut]}).status_code, 404)
 
 
 if __name__ == '__main__':

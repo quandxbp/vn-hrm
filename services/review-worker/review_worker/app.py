@@ -11,6 +11,8 @@ GET    /v1/clips/{key}/files/{id}     one cut MP4, until it expires
 PUT/GET/parts/start on /v1/splits/{key} the same for a Speaking Test split (spec: parts, optional propose);
 GET    /v1/splits/{key}/previews/{n}  480p preview of part n for the editor, until it expires
 POST   /v1/splits/{key}/propose       run the AI segment proposal on a finished split (previews reused)
+POST   /v1/splits/{key}/cuts          cut these segments ({'cuts': [...]}) from the sources kept by the split
+GET    /v1/splits/{key}/cuts/{id}     one cut MP4 (one student), until the split expires
 GET    /healthz                       liveness, no auth
 """
 import hashlib
@@ -220,6 +222,32 @@ def split_propose(key: str):
     if not split_store.propose_again(key):
         raise HTTPException(409, 'not_done')
     return split_store.get(key)
+
+
+@app.post('/v1/splits/{key}/cuts', dependencies=[Depends(auth)])
+async def split_cuts(key: str, request: Request):
+    job_or_404(key, split_store)
+    try:
+        body = await request.json()
+        answer = split_store.request_cuts(key, body.get('cuts') if isinstance(body, dict) else None)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc) or 'cuts')
+    if answer == 'busy':
+        raise HTTPException(409, 'busy')
+    if not answer:
+        raise HTTPException(409, 'not_done')
+    return split_store.get(key)
+
+
+@app.get('/v1/splits/{key}/cuts/{cut_id}', dependencies=[Depends(auth)])
+def split_cut(key: str, cut_id: str):
+    job = job_or_404(key, split_store)
+    if not splits.CUT_ID.fullmatch(cut_id):
+        raise HTTPException(400, 'cut')
+    path = split_store.cut_path(key, cut_id)
+    if job['purged'] or not path.exists():      # files are written whole (tmp + rename)
+        raise HTTPException(404, 'cut')
+    return FileResponse(path, media_type='video/mp4')
 
 
 @app.post('/v1/jobs/{key}/ack', dependencies=[Depends(auth)])

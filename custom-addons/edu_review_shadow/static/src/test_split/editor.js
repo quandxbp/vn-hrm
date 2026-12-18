@@ -86,6 +86,9 @@ export class TestSplitEditor extends Component {
         if (!keepSegments) {
             this.state.segments = data.segments.map((segment) => ({
                 key: this.nextKey++,
+                id: segment.id,
+                video: segment.video,
+                locked: Boolean(segment.video && segment.video.locked),
                 student_id: segment.student_id,
                 student_name: segment.student_name,
                 heard_name: segment.heard_name,
@@ -101,7 +104,7 @@ export class TestSplitEditor extends Component {
 
     schedulePoll(data) {
         clearTimeout(this.poller);
-        if (data.preview.pending || data.proposal.pending) {
+        if (data.preview.pending || data.proposal.pending || data.videos.pending) {
             this.poller = setTimeout(() => this.refreshPreview(), POLL);
         }
     }
@@ -156,12 +159,60 @@ export class TestSplitEditor extends Component {
         }
     }
 
+    // ------------------------------------------------------------------ step 2: one video per student
+    async callVideos(method, args = []) {
+        this.state.busy = true;
+        try {
+            this.apply(await this.orm.call("edu.session", method, [[this.sessionId], ...args]));
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    cutVideos() {
+        return this.callVideos("test_split_cut");
+    }
+
+    publishVideos() {
+        const { videos } = this.state.data;
+        this.dialog.add(ConfirmationDialog, {
+            title: "Đăng YouTube",
+            body: `Đăng ${videos.to_publish} video (${videos.privacy || "theo cấu hình kênh"}) lên kênh `
+                + `${videos.channel || "YouTube đã kết nối"}, chung một playlist của buổi này. `
+                + "Sau khi đăng, các đoạn này không sửa mốc hay đổi học sinh được nữa. Đã xem lại từng video chưa?",
+            confirmLabel: "Đăng YouTube",
+            confirm: () => this.callVideos("test_split_publish"),
+            cancel: () => {},
+        });
+    }
+
+    videoAction(segment, action) {
+        if (action === "restart") {
+            this.dialog.add(ConfirmationDialog, {
+                title: "Đăng lại video",
+                body: "Chỉ đăng lại khi đã mở kênh YouTube và chắc chắn video này chưa có trên kênh, để tránh trùng video.",
+                confirmLabel: "Đã kiểm tra, đăng lại",
+                confirm: () => this.callVideos("test_split_video_action", [segment.video.id, action]),
+                cancel: () => {},
+            });
+            return;
+        }
+        return this.callVideos("test_split_video_action", [segment.video.id, action]);
+    }
+
+    videoBadge(video) {
+        return {
+            cutting: "text-bg-info", cut: "text-bg-secondary", queued: "text-bg-info", uploading: "text-bg-info",
+            done: "text-bg-success", failed: "text-bg-danger", uncertain: "text-bg-warning",
+        }[video.state] || "text-bg-light";
+    }
+
     async refreshPreview() {
         const data = await this.orm.call("edu.session", "test_split_data", [[this.sessionId]]);
         const durationsChanged = data.parts.some((part, i) => part.duration !== this.state.parts[i]?.duration);
         if (durationsChanged && this.state.dirty) {
             // Keep what giáo vụ is editing; the new durations are used after the next save or reload.
-            this.state.data = { ...this.state.data, preview: data.preview, proposal: data.proposal };
+            this.state.data = { ...this.state.data, preview: data.preview, proposal: data.proposal, videos: data.videos };
             this.schedulePoll(data);
             return;
         }
@@ -258,6 +309,9 @@ export class TestSplitEditor extends Component {
     }
 
     setEdge(segment, edge, time) {
+        if (segment.locked) {
+            return;     // on YouTube: its marks stay
+        }
         const { low, high } = this.neighbours(segment);
         if (edge === "start") {
             segment.start = Math.round(Math.min(Math.max(time, low), segment.end - MIN_SECONDS) * 10) / 10;
@@ -395,6 +449,9 @@ export class TestSplitEditor extends Component {
     }
 
     removeSegment(segment) {
+        if (segment.locked) {
+            return;
+        }
         this.state.segments = this.state.segments.filter((s) => s !== segment);
         this.state.dirty = true;
     }
@@ -455,13 +512,16 @@ export class TestSplitEditor extends Component {
     }
 
     onStudentSelect(segment, option) {
+        if (segment.locked) {
+            return;
+        }
         segment.student_id = option.id;
         segment.student_name = option.label;
         this.state.dirty = true;
     }
 
     onStudentChange(segment, { inputValue }) {
-        if (!inputValue.trim() && segment.student_id) {
+        if (!inputValue.trim() && segment.student_id && !segment.locked) {
             segment.student_id = false;
             segment.student_name = "";
             this.state.dirty = true;

@@ -15,8 +15,9 @@ def segment(start_part, start, end_part, end, **values):
                 **values)
 
 
-@tagged('post_install', '-at_install')
-class TestSpeakingTestSplit(ShadowBase):
+class SplitBase(ShadowBase):
+    """A testing session with two Drive parts; helpers shared with the step 2 tests (test_test_video)."""
+
     def setUp(self):
         super().setUp()
         self.env.user.groups_id |= self.env.ref('edu_gvnn.group_edu_manager')
@@ -49,6 +50,10 @@ class TestSpeakingTestSplit(ShadowBase):
         self.worker.jobs[job.job_key]['result']['proposal'] = proposal
         self.step(job)
 
+
+
+@tagged('post_install', '-at_install')
+class TestSpeakingTestSplit(SplitBase):
     def test_preview_is_made_once_for_all_parts(self):
         data = self.session.test_split_data()
         self.assertEqual(data['preview']['status'], 'Chưa có bản xem trước.')

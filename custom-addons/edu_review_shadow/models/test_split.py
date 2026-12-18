@@ -1,7 +1,7 @@
 """Tách bài Speaking Test, step 1 (approved 15/12/2026): one segment per student, marked by giáo vụ.
 
 Kim Worker makes a 480p preview of every Drive part (/v1/splits) and keeps the sources until it expires,
-so the later cut needs no second upload. Odoo stores only the segments. A segment names a student
+so the later cut needs no second upload (step 2, models/test_video.py). Odoo stores only the segments. A segment names a student
 without adding an attendee: attendance drives tuition and payroll, a test split must not touch them.
 """
 import hashlib
@@ -213,6 +213,7 @@ class SessionSplitJob(models.Model):
                     break
                 job._advance(deadline)
                 cr.commit()
+            self.env['edu.session.test.video']._cron_cuts()     # step 2: cut requests and results
         finally:
             cr.execute('SELECT pg_advisory_unlock(%s, %s)', [LOCK, SPLIT_LOCK])
 

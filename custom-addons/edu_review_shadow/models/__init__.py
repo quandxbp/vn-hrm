@@ -7,3 +7,4 @@ from . import student_feedback
 from . import public_schedule
 from . import highlight_video
 from . import test_split
+from . import test_video

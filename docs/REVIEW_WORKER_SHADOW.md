@@ -192,6 +192,39 @@ Người dùng yêu cầu AI tách trước, giáo vụ chỉ kiểm tra và ch�
   - Đã có đoạn lưu thì dùng nút *Dùng đề xuất AI*, có hỏi xác nhận.
 - **Thứ tự deploy:** worker .36 trước (worker cũ từ chối spec có `propose`), sau đó upgrade addon.
 
+### Bước 2: cắt video từng học sinh và đăng YouTube (addon 17.0.1.13.0, 18/12/2026)
+
+Giáo vụ lưu các đoạn, bấm **Cắt video**, xem lại từng bản cắt, rồi bấm **Đăng YouTube**. Hai lần bấm tách nhau để
+có bước xem trước khi video công khai.
+- **Worker** (`splits.py`):
+  - `POST /v1/splits/<key>/cuts` nhận `{'cuts': [{id, start_part, start, end_part, end}]}`. Job phải còn video gốc.
+    Job đang chạy trả 409 `busy`, Odoo hỏi lại phút sau. Hết hạn hoặc đã xóa trả 409 `not_done`.
+  - Mỗi đoạn được cắt lại (H.264 CRF 20, AAC 128k). Đoạn vắt qua hai phần thì ghép thành một video: các phần được
+    co vào khung hình của phần đầu, phần không có tiếng được chèn khoảng lặng.
+  - `id` là mã băm của link Drive và mốc, nên hỏi lại đúng mốc cũ sẽ dùng lại file. Đề xuất AI đã xong thì không
+    chạy lại khi cắt.
+  - `GET /v1/splits/<key>/cuts/<id>` trả file MP4. Hạn xóa giữ theo lần xong đầu tiên của job (14 ngày), yêu cầu cắt
+    không gia hạn.
+- **Odoo** (`models/test_video.py`, `edu.session.test.video`):
+  - Yêu cầu cắt và kết quả chạy trong `cron_split_previews`, khóa (87426, 2). Mỗi đoạn cần một học sinh, mỗi học sinh
+    chỉ một đoạn.
+  - Xem bản cắt qua `/edu-test-split/cut/<id>`, chỉ quản lý xem được.
+  - Đăng YouTube bằng cron riêng `cron_test_videos`, khóa (87426, 3). Cron này dùng kết nối của `edu_video` và dừng khi
+    *Cho phép xử lý video nền* tắt.
+  - Mỗi video lần lượt: tải file từ worker về data dir, lưu phiên upload trước khi gửi byte, gửi từng khối 8 MB.
+    Phiên upload mất thì chuyển *Cần kiểm tra YouTube*; quản lý kiểm tra kênh rồi mới bấm *Đã kiểm tra, đăng lại*.
+  - Tiêu đề: `KIMENGLISH - SPEAKING TEST - MR <GIÁO VIÊN> - <Học sinh> (dd/mm/yyyy)`. Chế độ công khai theo cấu
+    hình kênh. Video được thêm vào một playlist mỗi buổi, `KIMENGLISH - SPEAKING TEST - MR <GIÁO VIÊN> - dd/mm/yyyy`.
+    Trước khi tạo playlist, Odoo tìm playlist cùng tên trên kênh, để một lần tạo bị mất phản hồi không sinh playlist
+    trùng.
+  - Hết hạn mức YouTube (`quotaExceeded`, `uploadLimitExceeded`…): mọi video chờ đến 08:10 UTC (15:10 giờ Việt Nam),
+    không tính là lỗi.
+  - Đoạn đã đăng hoặc đang đăng bị khóa: không sửa mốc, không đổi học sinh, không xóa. Bản cắt chưa đăng của đoạn đã
+    sửa bị bỏ khi lưu.
+  - Không ghi link vào buổi học, không đụng điểm danh, học phí hay lương. Chưa có ảnh bìa riêng (YouTube tự chọn).
+- **Thứ tự deploy:** worker .36 trước, sau đó upgrade addon (có thêm phụ thuộc `edu_video`, đã cài sẵn), cuối cùng
+  bật `cron_test_videos`. Cron cài ở trạng thái tắt. Khi tắt, nút *Đăng YouTube* báo chưa bật.
+
 ## Đối chiếu học sinh: video – điểm danh – học sinh ngoài buổi (17.0.1.6.0, 01/12/2026)
 
 Người dùng yêu cầu: mọi học sinh trong buổi phải được xác nhận trên video, bất kể model; thiếu hoặc có tên

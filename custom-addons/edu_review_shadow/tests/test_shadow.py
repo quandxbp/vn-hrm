@@ -47,6 +47,10 @@ class Response:
     def read(self, n):
         return self._data[:n]
 
+    def iter_content(self, size):
+        for start in range(0, len(self._data), size):
+            yield self._data[start:start + size]
+
     def close(self):
         pass
 
@@ -62,6 +66,7 @@ class FakeWorker:
 
     def __init__(self):
         self.jobs, self.calls, self.lose_next = {}, [], set()
+        self.cut_files = {}         # Speaking Test cuts the worker holds: id -> bytes
 
     def public(self, key):
         job = self.jobs[key]
@@ -101,6 +106,22 @@ class FakeWorker:
             elif job['state'] not in ('queued', 'running'):
                 return Response(409, {'detail': 'not_done'})
             response = Response(200, self.public(key))
+        elif method == 'POST' and bits[3] == 'cuts':        # Speaking Test split, step 2
+            job = self.jobs.get(key)
+            if not job:
+                return Response(404, {'detail': 'not_found'})
+            if job['state'] == 'running':
+                return Response(409, {'detail': 'busy'})
+            if job['state'] not in ('done', 'queued'):
+                return Response(409, {'detail': 'not_done'})
+            known = {c['id']: c for c in job['spec'].get('cuts', [])}
+            known.update((c['id'], c) for c in kwargs['json']['cuts'])
+            job.update(state='queued', spec=dict(job['spec'], cuts=list(known.values())))
+            response = Response(200, self.public(key))
+        elif method == 'GET' and len(bits) == 5 and bits[3] == 'cuts':
+            if bits[4] not in self.cut_files:
+                return Response(404, {'detail': 'cut'})
+            response = Response(200, data=self.cut_files[bits[4]], headers={'Content-Type': 'video/mp4'})
         elif method == 'POST' and bits[3] == 'ack':
             response = Response(200, self.public(key))
         else:

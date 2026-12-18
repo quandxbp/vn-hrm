@@ -106,12 +106,13 @@
                                     <th>Bắt đầu</th>
                                     <th>Kết thúc</th>
                                     <th>Dài</th>
+                                    <th>Video</th>
                                     <th/>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr t-if="!state.segments.length">
-                                    <td colspan="7" class="text-muted">Chưa có đoạn nào. Tua đến lúc giáo viên gọi học
+                                    <td colspan="8" class="text-muted">Chưa có đoạn nào. Tua đến lúc giáo viên gọi học
                                         sinh đầu tiên rồi bấm "Thêm học sinh tại vị trí đang xem".</td>
                                 </tr>
                                 <t t-foreach="sortedSegments" t-as="segment" t-key="segment.key">
@@ -145,14 +146,14 @@
                                         <t t-foreach="['start', 'end']" t-as="edge" t-key="edge">
                                             <td class="text-nowrap">
                                                 <div class="input-group input-group-sm o_split_edge">
-                                                    <button class="btn btn-outline-secondary" title="Lùi 1 giây"
+                                                    <button class="btn btn-outline-secondary" title="Lùi 1 giây" t-att-disabled="segment.locked"
                                                             t-on-click="() => this.nudge(segment, edge, -1)">‹</button>
-                                                    <input class="form-control text-center"
+                                                    <input class="form-control text-center" t-att-disabled="segment.locked"
                                                            t-att-value="position(segment[edge], edge === 'end')"
                                                            t-on-change="(ev) => this.onPositionChange(ev, segment, edge)"/>
-                                                    <button class="btn btn-outline-secondary" title="Tới 1 giây"
+                                                    <button class="btn btn-outline-secondary" title="Tới 1 giây" t-att-disabled="segment.locked"
                                                             t-on-click="() => this.nudge(segment, edge, 1)">›</button>
-                                                    <button class="btn btn-outline-primary" title="Đặt bằng vị trí đang xem"
+                                                    <button class="btn btn-outline-primary" title="Đặt bằng vị trí đang xem" t-att-disabled="segment.locked"
                                                             t-on-click="() => this.setToPlayhead(segment, edge)">
                                                         <i class="fa fa-crosshairs"/>
                                                     </button>
@@ -160,12 +161,34 @@
                                             </td>
                                         </t>
                                         <td class="text-nowrap" t-esc="length(segment)"/>
+                                        <td class="o_split_video">
+                                            <t t-if="segment.video">
+                                                <span t-attf-class="badge {{ videoBadge(segment.video) }}" t-esc="segment.video.status"/>
+                                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                                    <a t-if="segment.video.cut_url" class="btn btn-sm btn-link p-0"
+                                                       t-att-href="segment.video.cut_url" target="_blank" rel="noopener">
+                                                        <i class="fa fa-play-circle me-1"/>Xem bản cắt</a>
+                                                    <a t-if="segment.video.url" class="btn btn-sm btn-link p-0"
+                                                       t-att-href="segment.video.url" target="_blank" rel="noopener">
+                                                        <i class="fa fa-youtube-play me-1"/>YouTube</a>
+                                                    <button t-if="segment.video.can_retry" class="btn btn-sm btn-link p-0"
+                                                            t-att-disabled="state.busy"
+                                                            t-on-click="() => this.videoAction(segment, 'retry')">Thử lại</button>
+                                                    <button t-if="segment.video.can_restart" class="btn btn-sm btn-link p-0"
+                                                            t-att-disabled="state.busy"
+                                                            t-on-click="() => this.videoAction(segment, 'restart')">Đã kiểm tra, đăng lại</button>
+                                                </div>
+                                            </t>
+                                            <span t-elif="segment.id" class="text-muted small">Chưa cắt</span>
+                                        </td>
                                         <td class="text-nowrap text-end">
                                             <button class="btn btn-sm btn-link" title="Nghe 10 giây cuối"
                                                     t-on-click="() => this.playEnd(segment)">
                                                 <i class="fa fa-step-forward"/>
                                             </button>
-                                            <button class="btn btn-sm btn-link text-danger" title="Xóa đoạn"
+                                            <i t-if="segment.locked" class="fa fa-lock text-muted ms-1"
+                                               title="Đã đăng hoặc đang đăng YouTube: không sửa mốc, học sinh hay xóa"/>
+                                            <button t-else="" class="btn btn-sm btn-link text-danger" title="Xóa đoạn"
                                                     t-on-click="() => this.removeSegment(segment)">
                                                 <i class="fa fa-trash"/>
                                             </button>
@@ -175,8 +198,37 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="small text-muted mb-0">Mỗi đoạn sau này thành một video riêng; đoạn qua hai phần video
-                        được ghép lại. Chọn học sinh ở đây không thêm điểm danh và không ảnh hưởng học phí hay lương.</p>
+                    <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2 o_split_videos">
+                        <i t-if="state.data.videos.pending" class="fa fa-spinner fa-spin"/>
+                        <i t-else="" class="fa fa-youtube-play" aria-hidden="true"/>
+                        <span class="me-auto">
+                            <t t-if="state.dirty">Lưu các đoạn trước khi cắt video.</t>
+                            <t t-elif="state.data.videos.to_publish">Xem lại từng bản cắt rồi bấm Đăng YouTube.</t>
+                            <t t-elif="state.data.videos.to_cut">Mỗi đoạn đã lưu thành một video riêng; đoạn qua hai
+                                phần video được ghép lại.</t>
+                            <t t-else="">Video từng học sinh.</t>
+                            <a t-if="state.data.videos.playlist_url" class="ms-1" t-att-href="state.data.videos.playlist_url"
+                               target="_blank" rel="noopener">Playlist <t t-esc="state.data.videos.playlist_title"/></a>
+                        </span>
+                        <button t-if="state.data.videos.to_cut" class="btn btn-sm btn-secondary"
+                                t-att-disabled="state.busy or state.dirty" t-on-click="cutVideos">
+                            <i class="fa fa-scissors me-1"/>Cắt video (<t t-esc="state.data.videos.to_cut"/>)
+                        </button>
+                        <button t-if="state.data.videos.to_publish" class="btn btn-sm btn-danger"
+                                t-att-disabled="state.busy or state.dirty" t-on-click="publishVideos">
+                            <i class="fa fa-youtube-play me-1"/>Đăng YouTube (<t t-esc="state.data.videos.to_publish"/>)
+                        </button>
+                    </div>
+                    <div t-if="state.data.videos.others.length" class="small text-muted mb-2">
+                        Video của các đoạn cũ (trước khi đổi link Drive):
+                        <t t-foreach="state.data.videos.others" t-as="other" t-key="other_index">
+                            <span class="ms-2"><t t-esc="other.label"/> · <t t-esc="other.status"/>
+                                <a t-if="other.url" class="ms-1" t-att-href="other.url" target="_blank" rel="noopener">YouTube</a></span>
+                        </t>
+                    </div>
+                    <p class="small text-muted mb-0">Chọn học sinh ở đây không thêm điểm danh và không ảnh hưởng học
+                        phí hay lương. Video đăng theo chế độ của kênh YouTube đã kết nối (hiện là
+                        <t t-esc="state.data.videos.privacy or 'chưa kết nối'"/>).</p>
                 </t>
             </div>
         </div>

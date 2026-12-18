@@ -1,0 +1,13 @@
+<odoo noupdate="1">
+    <!-- Tách bài Speaking Test, step 2: uploads the cut videos to YouTube. Inactive on install; turn it on after the
+         worker on .36 answers /v1/splits/<key>/cuts (docs/REVIEW_WORKER_SHADOW.md). While it is off, *Đăng YouTube*
+         refuses instead of queueing. It also stops while "Cho phép xử lý video nền" (edu_video) is off. -->
+    <record id="cron_test_videos" model="ir.cron">
+        <field name="name">GVNN: đăng YouTube video bài Speaking Test</field>
+        <field name="model_id" ref="model_edu_session_test_video"/>
+        <field name="state">code</field><field name="code">model._cron_publish()</field>
+        <field name="interval_number">1</field><field name="interval_type">minutes</field>
+        <field name="numbercall">-1</field><field name="active">False</field>
+        <field name="user_id" ref="base.user_root"/>
+    </record>
+</odoo>
