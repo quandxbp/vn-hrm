@@ -32,6 +32,7 @@ from .test_split import ERRORS, position
 _logger = logging.getLogger(__name__)
 PUBLISH_LOCK = 3            # fourth advisory key: (LOCK, 2) is the split cron, this one the YouTube cron
 STEP = 45                   # seconds of work per cron run, like edu.video.job
+UNKNOWN = 'Unknown'        # name of a video whose student was not picked (18/12/2026)
 LOCKED = ('queued', 'uploading', 'done', 'uncertain')
 QUOTA = ('quotaExceeded', 'uploadLimitExceeded', 'dailyLimitExceeded', 'rateLimitExceeded')
 YOUTUBE = 'https://www.googleapis.com/youtube/v3/'
@@ -63,7 +64,8 @@ class SessionTestVideo(models.Model):
                                  ondelete='restrict')
     split_job_id = fields.Many2one('edu.session.split.job', 'Bản xem trước', readonly=True, ondelete='set null')
     job_key = fields.Char('Mã tác vụ worker', readonly=True)
-    student_id = fields.Many2one('edu.student', 'Học sinh', required=True, readonly=True, ondelete='restrict')
+    # Empty when giáo vụ did not pick the student (18/12/2026): the video is then named Unknown.
+    student_id = fields.Many2one('edu.student', 'Học sinh', readonly=True, ondelete='restrict')
     start_part = fields.Integer('Phần bắt đầu', required=True, readonly=True)
     start_seconds = fields.Float('Bắt đầu (giây)', digits=(10, 1), required=True, readonly=True)
     end_part = fields.Integer('Phần kết thúc', required=True, readonly=True)
@@ -98,6 +100,8 @@ class SessionTestVideo(models.Model):
     # ------------------------------------------------------------------ texts
     def _student_name(self):
         student = self.student_id
+        if not student:
+            return UNKNOWN
         return _clean(student.name_en or student.name_vi or student.name).title()
 
     def _teacher_label(self):
@@ -134,7 +138,7 @@ class SessionTestVideo(models.Model):
         )
 
     def _label(self):
-        return '%s · %s → %s' % (self.student_id.name, position(self.start_part, self.start_seconds),
+        return '%s · %s → %s' % (self.student_id.name or UNKNOWN, position(self.start_part, self.start_seconds),
                                  position(self.end_part, self.end_seconds))
 
     def _status(self):
@@ -637,10 +641,9 @@ class SessionTestVideos(models.Model):
         signature = self._review_signature()
         if segments.filtered(lambda s: s.source_signature != signature):
             raise UserError('Link Drive đã thay đổi sau khi lưu đoạn. Hãy kiểm tra lại mốc và lưu trước khi cắt.')
-        unnamed = segments.filtered(lambda s: not s.student_id)
-        if unnamed:
-            raise UserError('Còn %s đoạn chưa chọn học sinh. Mỗi video cần tên học sinh để đặt tiêu đề.' % len(unnamed))
-        twice = [s.student_id.name for s in segments if len(segments.filtered(lambda o: o.student_id == s.student_id)) > 1]
+        # A segment without a student is cut and named Unknown; a student picked twice is still refused.
+        named = segments.filtered('student_id')
+        twice = [s.student_id.name for s in named if len(named.filtered(lambda o: o.student_id == s.student_id)) > 1]
         if twice:
             raise UserError('Học sinh %s có hơn một đoạn. Mỗi học sinh chỉ một video: xóa lượt thừa rồi lưu lại.'
                             % twice[0])

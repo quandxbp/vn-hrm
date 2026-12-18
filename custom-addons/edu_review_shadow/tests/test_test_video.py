@@ -119,12 +119,9 @@ class TestSpeakingTestVideos(SplitBase):
         for _round in range(rounds):
             self.Video._cron_publish()
 
-    def test_cut_needs_saved_segments_with_one_student_each(self):
+    def test_cut_needs_saved_segments_and_one_video_per_student(self):
         job = self.ready_preview()
         with self.assertRaisesRegex(UserError, 'lưu các đoạn'):
-            self.session.test_split_cut()
-        self.session.test_split_save([segment(1, 60, 1, 600)])
-        with self.assertRaisesRegex(UserError, 'chưa chọn học sinh'):
             self.session.test_split_cut()
         self.session.test_split_save([segment(1, 60, 1, 600, student_id=self.anna.id),
                                       segment(1, 700, 1, 900, student_id=self.anna.id)])
@@ -146,6 +143,26 @@ class TestSpeakingTestVideos(SplitBase):
         with self.assertRaisesRegex(UserError, 'Mọi đoạn đã được cắt'):
             self.session.test_split_cut()
         self.assertEqual(self.session.read(['student_hours', 'teacher_hours', 'attendee_ids'])[0], self.billing)
+
+    def test_segments_without_a_student_are_cut_as_unknown(self):
+        self.ready_preview()
+        rows = [segment(1, 60, 1, 600, student_id=self.anna.id), segment(1, 700, 1, 900, heard_name='Hand'),
+                segment(1, 1500, 2, 30)]
+        self.session.test_split_save(rows)
+        self.session.test_split_cut()
+        videos = self.Video.search([('session_id', '=', self.session.id)], order='start_part, start_seconds')
+        self.assertEqual(len(videos), 3)
+        unknown = videos.filtered(lambda v: not v.student_id)
+        self.assertEqual(len(unknown), 2)       # two segments without a student are not "the same student twice"
+        self.assertEqual(unknown[0]._youtube_title(),
+                         'KIMENGLISH - SPEAKING TEST - MR SHADOW TEACHER - Unknown (01/03/2052)')
+        self.assertIn('Bài Speaking Test của Unknown', unknown[0]._youtube_description())
+        self.assertTrue(unknown[0]._label().startswith('Unknown · '))
+        self.session.test_split_save(rows)       # saving the same segments again keeps their cuts
+        self.assertEqual(self.Video.search([('session_id', '=', self.session.id)]), videos)
+        rows[1]['student_id'] = self.ben.id      # picking the student later drops the Unknown cut of that segment
+        self.session.test_split_save(rows)
+        self.assertEqual(len(self.Video.search([('session_id', '=', self.session.id)])), 2)
 
     def test_cut_results_and_retry(self):
         job = self.saved()

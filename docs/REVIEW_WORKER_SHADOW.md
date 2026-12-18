@@ -206,8 +206,9 @@ có bước xem trước khi video công khai.
   - `GET /v1/splits/<key>/cuts/<id>` trả file MP4. Hạn xóa giữ theo lần xong đầu tiên của job (14 ngày), yêu cầu cắt
     không gia hạn.
 - **Odoo** (`models/test_video.py`, `edu.session.test.video`):
-  - Yêu cầu cắt và kết quả chạy trong `cron_split_previews`, khóa (87426, 2). Mỗi đoạn cần một học sinh, mỗi học sinh
-    chỉ một đoạn.
+  - Yêu cầu cắt và kết quả chạy trong `cron_split_previews`, khóa (87426, 2). Mỗi học sinh chỉ một đoạn.
+    Từ 17.0.1.14.0, đoạn chưa chọn học sinh vẫn cắt được, video mang tên `Unknown` trong tiêu đề và mô tả. Chọn học sinh
+    sau khi cắt thì bản cắt Unknown của đoạn đó bị bỏ, phải cắt lại. Video đã đăng thì không đổi tên được nữa.
   - Xem bản cắt qua `/edu-test-split/cut/<id>`, chỉ quản lý xem được.
   - Đăng YouTube bằng cron riêng `cron_test_videos`, khóa (87426, 3). Cron này dùng kết nối của `edu_video` và dừng khi
     *Cho phép xử lý video nền* tắt.

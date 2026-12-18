@@ -90,7 +90,8 @@
                                       t-on-pointerdown.stop="(ev) => this.onHandleDown(ev, segment, 'start')"
                                       t-on-pointermove="onHandleMove" t-on-pointerup="onHandleUp"
                                       t-on-pointercancel="onHandleUp"/>
-                                <span class="o_split_label" t-esc="segment.student_name or segment.heard_name or '?'"/>
+                                <span class="o_split_label" t-att-title="segment.heard_name ? 'AI nghe: ' + segment.heard_name : ''"
+                                      t-esc="segment.student_name or 'Unknown'"/>
                                 <span class="o_split_handle o_split_handle_end"
                                       t-on-pointerdown.stop="(ev) => this.onHandleDown(ev, segment, 'end')"
                                       t-on-pointermove="onHandleMove" t-on-pointerup="onHandleUp"
@@ -105,7 +106,7 @@
                         lời chào kết thúc (có thể là lượt bị gián đoạn): nghe lại trước khi lưu, xóa nếu không dùng.
                     </div>
                     <div t-if="unnamedCount" class="small text-warning mb-2">
-                        <i class="fa fa-exclamation-triangle me-1"/><t t-esc="unnamedCount"/> đoạn chưa chọn học sinh.
+                        <i class="fa fa-exclamation-triangle me-1"/><t t-esc="unnamedCount"/> đoạn chưa chọn học sinh: video của các đoạn này sẽ mang tên Unknown.
                     </div>
                     <div class="table-responsive">
                         <table class="table table-sm align-middle o_split_table">
@@ -137,7 +138,7 @@
                                         </td>
                                         <td class="o_split_student">
                                             <AutoComplete value="segment.student_name" sources="studentSources(segment)"
-                                                          placeholder="'Chọn học sinh…'"
+                                                          placeholder="'Unknown · chọn học sinh…'"
                                                           onSelect="(option) => this.onStudentSelect(segment, option)"
                                                           onChange="(params) => this.onStudentChange(segment, params)"/>
                                             <div t-if="segment.ai" class="small text-muted">
