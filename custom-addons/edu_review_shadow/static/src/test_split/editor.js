@@ -39,6 +39,7 @@ export class TestSplitEditor extends Component {
 
     setup() {
         this.orm = useService("orm");
+        this.actionService = useService("action");
         this.notification = useService("notification");
         this.dialog = useService("dialog");
         this.sessionId = this.props.action.params?.session_id || this.props.action.context?.active_id;
@@ -67,6 +68,42 @@ export class TestSplitEditor extends Component {
                 ev.preventDefault();
                 ev.returnValue = "";
             }
+        });
+    }
+
+    // ------------------------------------------------------------ navigation
+    /** The screens opened before this one (the session form, the list...), as Odoo's breadcrumbs. */
+    get previousBreadcrumbs() {
+        return (this.env.config?.breadcrumbs || []).slice(0, -1).filter((crumb) => crumb && crumb.jsId);
+    }
+
+    async goBack(jsId) {
+        if (this.state.dirty && !(await this.confirmLeave())) {
+            return;
+        }
+        this.state.dirty = false;
+        const target = jsId || this.previousBreadcrumbs.at(-1)?.jsId;
+        if (target) {
+            return this.actionService.restore(target);
+        }
+        // Opened from a link or after a reload: there is no screen before, go to the session itself.
+        return this.actionService.doAction({
+            type: "ir.actions.act_window",
+            res_model: "edu.session",
+            res_id: this.sessionId,
+            views: [[false, "form"]],
+        }, { clearBreadcrumbs: true });
+    }
+
+    confirmLeave() {
+        return new Promise((resolve) => {
+            this.dialog.add(ConfirmationDialog, {
+                title: "Chưa lưu",
+                body: "Các thay đổi chưa lưu sẽ mất. Vẫn quay lại?",
+                confirmLabel: "Quay lại, bỏ thay đổi",
+                confirm: () => resolve(true),
+                cancel: () => resolve(false),
+            }, { onClose: () => resolve(false) });
         });
     }
 

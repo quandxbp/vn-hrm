@@ -122,3 +122,12 @@ $o-split-colors: #3b82f6, #f59e0b, #10b981, #ef4444, #8b5cf6, #06b6d4, #ec4899, 
         }
     }
 }
+
+// Breadcrumb back to the screen the editor was opened from (18/12/2026).
+.o_split_editor .o_split_breadcrumb {
+    overflow: hidden;
+    > .breadcrumb-item {
+        min-width: 0;
+        max-width: 20rem;
+    }
+}

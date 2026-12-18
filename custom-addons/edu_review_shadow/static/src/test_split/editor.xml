@@ -5,7 +5,18 @@
             <div t-if="state.loading" class="p-4 text-muted"><i class="fa fa-spinner fa-spin me-2"/>Đang tải…</div>
             <div t-else="" class="container-fluid py-3">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                    <div class="me-auto">
+                    <button class="btn btn-secondary o_split_back" title="Quay lại màn hình trước"
+                            t-on-click="() => this.goBack()">
+                        <i class="fa fa-arrow-left me-1"/>Quay lại
+                    </button>
+                    <div class="me-auto min-w-0">
+                        <ol class="breadcrumb flex-nowrap text-nowrap small mb-0 o_split_breadcrumb" aria-label="Breadcrumb">
+                            <li t-foreach="previousBreadcrumbs" t-as="crumb" t-key="crumb.jsId"
+                                class="breadcrumb-item text-truncate">
+                                <a href="#" t-on-click.prevent="() => this.goBack(crumb.jsId)" t-esc="crumb.name"/>
+                            </li>
+                            <li class="breadcrumb-item active" aria-current="page">Tách bài</li>
+                        </ol>
                         <h2 class="h4 mb-0">Tách bài Speaking Test</h2>
                         <div class="text-muted small" t-esc="state.data.session.title"/>
                     </div>
