@@ -7,6 +7,7 @@
 - **Addon .128:**
   - **Lần 1 `split-cut-20261218` tự hoàn tác.** Bước so checkpoint tính cả hai cột mới của `edu_session` nên báo lệch. Đã xác nhận bỏ hai cột thì khớp. Source và DB đã trả về bản cũ. DB đã nâng cấp được giữ lại tên `kimacademy_split_cut_failed_20261218`, xóa khi người dùng đồng ý.
   - **Lần 2 `split-cut-20261218b` xong.** Phát hành 9 file chạy thật, không gửi file test. 27 bảng khớp, bỏ qua cột mới. Phục hồi 27 cron và bật `cron_test_videos` (tổng 28). Bundle có nút Cắt/Đăng. Web và Zalo bridge 200. Backup `C:\KimAcademy\backups\split-cut-20261218b`.
+- **Breadcrumb và nút Quay lại (commit `94befa9`):** chép riêng `editor.js/.xml/.scss` lên .128, không nâng cấp addon. Đã kiểm tra hash trước khi chép và xóa cache assets. Bundle có nút mới, CSS không lỗi. Bản cũ ở `C:\KimAcademy\backups\split-back-20261218`. Chưa mở bằng trình duyệt.
 - **Buổi 860 chưa cắt.** Buổi thi không có lớp, điểm danh hay danh sách học sinh. Mỗi tên tiếng Anh AI nghe được trùng 3–5 học sinh, riêng Denzi/Daisy và Hand chưa rõ. Giáo vụ cần gán học sinh và lưu đoạn trước khi bấm Cắt video. Chưa đăng YouTube thật lần nào.
 
 **AI đề xuất đoạn Speaking Test · worker .36 và production .128 ngày 16/12** — Commit `e107404` và `86ba08c`, `edu_review_shadow` 17.0.1.12.0.
