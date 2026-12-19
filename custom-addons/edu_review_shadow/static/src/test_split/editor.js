@@ -542,7 +542,8 @@ export class TestSplitEditor extends Component {
                     if (!rows.length) {
                         return [{ label: "Không tìm thấy học sinh", unselectable: true }];
                     }
-                    return rows.map(([id, name]) => ({ label: name, id }));
+                    // Not `id`: AutoComplete overwrites it with its own option counter (19/12/2026).
+                    return rows.map(([id, name]) => ({ label: name, value: id }));
                 },
             },
         ];
@@ -552,7 +553,7 @@ export class TestSplitEditor extends Component {
         if (segment.locked) {
             return;
         }
-        segment.student_id = option.id;
+        segment.student_id = option.value;
         segment.student_name = option.label;
         this.state.dirty = true;
     }
