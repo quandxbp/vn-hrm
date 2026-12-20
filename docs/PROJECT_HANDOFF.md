@@ -1,6 +1,6 @@
 # Kim Academy • Bàn giao đầu phiên
 
-## Hiện trạng nhanh — 18/12/2026
+## Hiện trạng nhanh — 20/12/2026
 
 **Cắt video từng học sinh Speaking Test · worker .36 và production .128 ngày 18/12** — Commit `8830230`, `edu_review_shadow` 17.0.1.13.0.
 - **Worker .36:** chỉ thay `app.py` và `splits.py`. Lúc cài worker rảnh. Trước khi cài đã chạy test trong bản sao tạm với ffmpeg thật: 39 test đạt, có test ghép hai phần video. 4 test API bỏ qua vì venv .36 không có httpx; các test này đã đạt trên D:. Backup `E:\KimReview\backups\split-cut-20261218`.
@@ -9,9 +9,10 @@
   - **Lần 2 `split-cut-20261218b` xong.** Phát hành 9 file chạy thật, không gửi file test. 27 bảng khớp, bỏ qua cột mới. Phục hồi 27 cron và bật `cron_test_videos` (tổng 28). Bundle có nút Cắt/Đăng. Web và Zalo bridge 200. Backup `C:\KimAcademy\backups\split-cut-20261218b`.
 - **Breadcrumb và nút Quay lại (commit `94befa9`):** chép riêng `editor.js/.xml/.scss` lên .128, không nâng cấp addon. Đã kiểm tra hash trước khi chép và xóa cache assets. Bundle có nút mới, CSS không lỗi. Bản cũ ở `C:\KimAcademy\backups\split-back-20261218`. Chưa mở bằng trình duyệt.
 - **Đoạn chưa chọn học sinh cắt thành Unknown (commit `ef4224d`, 17.0.1.14.0):** bỏ ràng buộc bắt buộc học sinh của `edu.session.test.video`, tiêu đề và mô tả dùng `Unknown`, vẫn chặn một học sinh hai đoạn. Odoo 528/528 trên DB thử .105 (đã xóa). Phát hành `split-unknown-20261218` gồm 3 file: 27 bảng khớp, phục hồi 28 cron, web và Zalo 200. Backup `C:\KimAcademy\backups\split-unknown-20261218`.
-- **Lỗi chọn nhầm học sinh, đã sửa trên .128 ngày 19/12 (commit `474dd28`):** `AutoComplete` của Odoo ghi đè `option.id` bằng bộ đếm riêng nên học sinh chọn tay bị lưu sai hoặc báo không tồn tại. `editor.js` nay dùng `value`. Chép riêng file, xóa cache assets, đã tải đúng bundle có số phiên bản từ web để xác nhận. Backup `C:\KimAcademy\backups\split-student-20261219`. Buổi 860 có 9/10 đoạn gán học sinh từ trước bản sửa (lưu 23:21 ngày 19/12), cần chọn lại; chưa có video nào được cắt.
+- **Lỗi chọn nhầm học sinh, đã sửa trên .128 ngày 19/12 (commit `474dd28`):** `AutoComplete` của Odoo ghi đè `option.id` bằng bộ đếm riêng nên học sinh chọn tay bị lưu sai hoặc báo không tồn tại. `editor.js` nay dùng `value`. Chép riêng file, xóa cache assets, đã tải đúng bundle có số phiên bản từ web để xác nhận. Backup `C:\KimAcademy\backups\split-student-20261219`.
 - **SSH .128:** khóa `claude-kimreview128` giới hạn theo IP nguồn. IP máy D: đổi từ `10.77.18.57` sang `.58` nên bị từ chối; chủ máy đã cập nhật ngày 19/12.
-- **Buổi 860 chưa cắt.** Buổi thi không có lớp, điểm danh hay danh sách học sinh. Mỗi tên tiếng Anh AI nghe được trùng 3–5 học sinh, riêng Denzi/Daisy và Hand chưa rõ. Giáo vụ lưu đoạn rồi bấm Cắt video; đoạn chưa chọn học sinh sẽ mang tên Unknown. Chưa đăng YouTube thật lần nào.
+- **Playlist của buổi đã chốt lương, đã sửa trên .128 ngày 20/12 (commit `2ff7cdd`, 17.0.1.14.1):** khóa lương chặn lưu mã playlist vào buổi học nên video đã đăng mà báo "chưa vào playlist". Nay chỉ hai field `test_playlist_id/title` được lưu qua khóa lương, các field khác vẫn khóa. Tuần khóa vẫn chặn. Odoo 529/529 trên DB thử .105 (đã xóa). Phát hành `split-playlist-20261220` gồm 2 file: 28 bảng khớp, phục hồi 28 cron, web và Zalo 200. Backup `C:\KimAcademy\backups\split-playlist-20261220`.
+- **Buổi 860 đã xong ngày 20/12.** Giáo vụ gán lại học sinh, cắt và đăng 9 video công khai. Sau bản sửa, chạy lại riêng bước playlist, không tải lại video: 9/9 đã vào playlist, đã đối chiếu trên trang YouTube công khai. Người dùng đã tự mở khóa kỳ lương 11/2026 trước đó; lúc kiểm tra kỳ này đang mở.
 
 **AI đề xuất đoạn Speaking Test · worker .36 và production .128 ngày 16/12** — Commit `e107404` và `86ba08c`, `edu_review_shadow` 17.0.1.12.0.
 - **Worker .36:** cập nhật `app.py`, `splits.py`, `pipeline.py` và thêm `split_ai.py`. Lúc cài worker rảnh. Sau đó thay riêng `split_ai.py` bằng bản sửa `86ba08c`. Backup `E:\KimReview\backups\split-ai-20261216`.

@@ -218,6 +218,7 @@ có bước xem trước khi video công khai.
     hình kênh. Video được thêm vào một playlist mỗi buổi, `KIMENGLISH - SPEAKING TEST - MR <GIÁO VIÊN> - dd/mm/yyyy`.
     Trước khi tạo playlist, Odoo tìm playlist cùng tên trên kênh, để một lần tạo bị mất phản hồi không sinh playlist
     trùng.
+    Từ 17.0.1.14.1, mã và tên playlist lưu được cả khi buổi đã chốt lương. Tuần khóa vẫn chặn.
   - Hết hạn mức YouTube (`quotaExceeded`, `uploadLimitExceeded`…): mọi video chờ đến 08:10 UTC (15:10 giờ Việt Nam),
     không tính là lỗi.
   - Đoạn đã đăng hoặc đang đăng bị khóa: không sửa mốc, không đổi học sinh, không xóa. Bản cắt chưa đăng của đoạn đã
