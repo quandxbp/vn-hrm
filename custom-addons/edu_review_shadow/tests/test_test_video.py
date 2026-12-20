@@ -229,6 +229,34 @@ class TestSpeakingTestVideos(SplitBase):
         self.assertEqual(len(self.Video.search([('session_id', '=', self.session.id)])), 2)
         self.assertEqual(self.session.read(['student_hours', 'teacher_hours', 'attendee_ids'])[0], self.billing)
 
+    def test_playlist_is_saved_on_a_session_with_closed_payroll(self):
+        """20/12/2026: session 860 was published, but its closed payroll refused the playlist id."""
+        job = self.saved()
+        self.session.test_split_cut()
+        self.cut_done(job)
+        self.session.with_context(edu_payroll_internal=True).write({'paid': True})
+        before = self.session.read(['student_hours', 'teacher_hours', 'teacher_rate', 'attendee_ids', 'paid', 'state'])
+        self.session.test_split_publish()
+        self.publish_all()
+        videos = self.Video.search([('session_id', '=', self.session.id)])
+        self.assertEqual(videos.mapped('playlist_state'), ['done', 'done'])
+        self.assertEqual(len(self.youtube.playlists), 1)
+        self.assertEqual(self.session.test_playlist_id, 'PLtest00000001')
+        self.assertEqual(self.session.read(['student_hours', 'teacher_hours', 'teacher_rate', 'attendee_ids', 'paid',
+                                            'state']), before)
+        with self.assertRaisesRegex(UserError, 'kỳ lương đã chốt'):
+            self.session.write({'teacher_hours': 9})
+        # As on 860: the playlist exists on the channel, its id was never saved. Thử lại reuses it, uploads nothing.
+        self.session.with_context(edu_payroll_internal=True).write(
+            {'test_playlist_id': False, 'test_playlist_title': False})
+        self.youtube.items.clear()
+        videos.write({'playlist_state': 'failed', 'playlist_item_id': False, 'error': 'x', 'attempts': 1})
+        for video in videos:
+            video.action_retry()
+        self.publish_all()
+        self.assertEqual(videos.mapped('playlist_state'), ['done', 'done'])
+        self.assertEqual((len(self.youtube.playlists), len(self.youtube.uploads), len(self.youtube.items)), (1, 2, 2))
+
     def test_changed_segment_drops_its_unpublished_cut(self):
         job = self.saved()
         self.session.test_split_cut()

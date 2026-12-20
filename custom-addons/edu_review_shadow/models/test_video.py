@@ -328,6 +328,12 @@ class SessionTestVideo(models.Model):
         self._checkpoint()
         self._cleanup()
 
+    def _save_playlist(self, playlist_id, title):
+        """Only these two fields may change on a session whose payroll is closed (as youtube_url in edu.video.job):
+        they carry no hours, attendance or rate. A locked week still refuses."""
+        self.session_id.sudo().with_context(edu_payroll_internal=True).write(
+            {'test_playlist_id': playlist_id, 'test_playlist_title': title})
+
     def _playlist(self, config):
         """The session's playlist: saved id, else one on the channel with the same title (a create whose answer
         was lost), else a new one."""
@@ -347,7 +353,7 @@ class SessionTestVideo(models.Model):
                 data = response.json()
             for item in data.get('items', []):
                 if item.get('snippet', {}).get('title') == title:
-                    session.write({'test_playlist_id': item['id'], 'test_playlist_title': title})
+                    self._save_playlist(item['id'], title)
                     return item['id']
             page = data.get('nextPageToken')
             if not page:
@@ -359,7 +365,7 @@ class SessionTestVideo(models.Model):
             playlist_id = response.json().get('id', '')
         if not re.fullmatch(r'[A-Za-z0-9_-]{10,100}', playlist_id):
             raise TransferError('YouTube chưa trả ID playlist hợp lệ.', retry=True)
-        session.write({'test_playlist_id': playlist_id, 'test_playlist_title': title})
+        self._save_playlist(playlist_id, title)
         self._checkpoint()
         return playlist_id
 
