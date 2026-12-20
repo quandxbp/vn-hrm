@@ -18,6 +18,8 @@ Tất cả tuần có sẵn mặc định chưa khóa; upgrade không tự khóa
 Khi khóa, không thể thêm/sửa/xóa buổi học trong tuần, chuyển buổi ra/vào tuần,
 đổi học viên/điểm danh/giờ/hệ số/ghi chú hoặc link video. Áp dụng cả ORM/import/RPC,
 admin/sudo và context `edu_payroll_internal`; không chỉ disable giao diện.
+Ngoại lệ duy nhất, theo yêu cầu ngày 20/12/2026: mã và tên playlist bài Speaking Test
+(`test_playlist_id/title`) do tác vụ đăng video tự lưu, không mở qua context hay RPC.
 Các bản ghi học viên và phần video có guard riêng, kể cả đổi session_id để né khóa.
 Ngày của buổi và week_id đều được đối chiếu để không né bằng cách bỏ/chuyển week_id.
 Tuần đã khóa cũng không thể đổi số tuần/khoảng ngày hoặc bị xóa.

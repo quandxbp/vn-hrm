@@ -329,10 +329,11 @@ class SessionTestVideo(models.Model):
         self._cleanup()
 
     def _save_playlist(self, playlist_id, title):
-        """Only these two fields may change on a session whose payroll is closed (as youtube_url in edu.video.job):
-        they carry no hours, attendance or rate. A locked week still refuses."""
-        self.session_id.sudo().with_context(edu_payroll_internal=True).write(
-            {'test_playlist_id': playlist_id, 'test_playlist_title': title})
+        """These two fields carry no hours, attendance or rate, so a closed payroll or a locked week must not refuse
+        them (user, 20/12/2026). The plain ORM write skips the locks of edu.session.write for this call only: no
+        context key or public method opens them for anything else."""
+        models.BaseModel.write(self.session_id.sudo(),
+                               {'test_playlist_id': playlist_id, 'test_playlist_title': title})
 
     def _playlist(self, config):
         """The session's playlist: saved id, else one on the channel with the same title (a create whose answer

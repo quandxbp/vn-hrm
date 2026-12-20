@@ -257,6 +257,31 @@ class TestSpeakingTestVideos(SplitBase):
         self.assertEqual(videos.mapped('playlist_state'), ['done', 'done'])
         self.assertEqual((len(self.youtube.playlists), len(self.youtube.uploads), len(self.youtube.items)), (1, 2, 2))
 
+    def test_playlist_is_saved_in_a_locked_week(self):
+        job = self.saved()
+        self.session.test_split_cut()
+        self.cut_done(job)
+        self.session.test_split_publish()
+        week = self.env['edu.week'].create({'number': 99182, 'date_from': '2052-02-26', 'date_to': '2052-03-03'})
+        self.session.week_id = week
+        self.session.with_context(edu_payroll_internal=True).write({'paid': True})
+        week.action_lock()
+        self.assertTrue(self.session.week_locked)
+        before = self.session.read(['student_hours', 'teacher_hours', 'teacher_rate', 'attendee_ids', 'paid', 'state'])
+        self.publish_all()
+        videos = self.Video.search([('session_id', '=', self.session.id)])
+        self.assertEqual(videos.mapped('playlist_state'), ['done', 'done'])
+        self.env.flush_all()
+        self.session.invalidate_recordset()
+        self.assertEqual(self.session.test_playlist_id, 'PLtest00000001')
+        self.assertEqual(self.session.read(['student_hours', 'teacher_hours', 'teacher_rate', 'attendee_ids', 'paid',
+                                            'state']), before)
+        # Every other way to write the session is still refused, these two fields included.
+        for session in (self.session, self.session.sudo().with_context(edu_payroll_internal=True)):
+            for vals in ({'teacher_hours': 9}, {'test_playlist_id': 'PLother0000001'}):
+                with self.assertRaises(UserError), self.env.cr.savepoint():
+                    session.write(vals)
+
     def test_changed_segment_drops_its_unpublished_cut(self):
         job = self.saved()
         self.session.test_split_cut()
