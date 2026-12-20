@@ -80,7 +80,10 @@
         .edu_video_playlist { padding-top: 14px; padding-bottom: 14px; }
         .edu_video_playlist .edu_session_section_title { margin-bottom: 0; }
         .o_form_uri { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .o_field_x2many, .o_list_renderer { margin-bottom: 0; }
+        // Odoo stretches a list to the edges of the form sheet and pulls the first one up under the tabs.
+        // Inside a card that covers the title and the border, so the list keeps the card's own width.
+        .o_list_renderer { --ListRenderer-table-padding-x: 8px !important; margin: 0 !important; }
+        .o_field_widget.o_field_one2many { margin-bottom: 0; }
         // Odoo pads a short list with blank rows; keep only the lines and "Thêm một dòng".
         .o_list_table tbody > tr:not(.o_data_row) > td:not(.o_field_x2many_list_row_add) { display: none !important; }
         .o_list_table tfoot { display: none; }
