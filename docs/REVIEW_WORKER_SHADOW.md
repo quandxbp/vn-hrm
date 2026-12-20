@@ -219,6 +219,7 @@ có bước xem trước khi video công khai.
     Trước khi tạo playlist, Odoo tìm playlist cùng tên trên kênh, để một lần tạo bị mất phản hồi không sinh playlist
     trùng.
     Từ 17.0.1.14.2, mã và tên playlist lưu được cả khi buổi đã chốt lương hoặc tuần đã khóa.
+    Từ 17.0.1.14.3, lỗi `playlistNotFound` (playlist vừa tạo) được tự thử lại, lần thứ 4 vẫn lỗi mới báo.
   - Hết hạn mức YouTube (`quotaExceeded`, `uploadLimitExceeded`…): mọi video chờ đến 08:10 UTC (15:10 giờ Việt Nam),
     không tính là lỗi.
   - Đoạn đã đăng hoặc đang đăng bị khóa: không sửa mốc, không đổi học sinh, không xóa. Bản cắt chưa đăng của đoạn đã

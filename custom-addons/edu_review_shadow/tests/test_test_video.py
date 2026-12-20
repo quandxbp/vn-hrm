@@ -325,6 +325,35 @@ class TestSpeakingTestVideos(SplitBase):
         self.Video._cron_publish()
         self.assertEqual(len(self.youtube.uploads), 0)          # nothing is tried before the quota is back
 
+    def test_new_playlist_not_known_yet_is_tried_again(self):
+        """20/12/2026: the first video of session 986 got playlistNotFound right after the playlist was created."""
+        job = self.saved()
+        self.session.test_split_cut()
+        self.cut_done(job)
+        self.session.test_split_publish()
+        items = ('GET', 'https://www.googleapis.com/youtube/v3/playlistItems')
+
+        def missing():
+            self.youtube.fail[items] = TransferError('404', status=404, reason='playlistNotFound')
+        missing()
+        self.publish_all()
+        first, second = self.Video.search([('session_id', '=', self.session.id)])
+        self.assertEqual((first.state, first.playlist_state, first.attempts), ('done', 'pending', 1))
+        self.assertTrue(first.next_attempt)
+        self.assertEqual(second.playlist_state, 'done')
+        first.next_attempt = False
+        self.publish_all()
+        self.assertEqual((first.playlist_state, first.error, first.attempts), ('done', False, 0))
+        self.assertEqual((len(self.youtube.playlists), len(self.youtube.uploads), len(self.youtube.items)), (1, 2, 2))
+        # A playlist deleted on YouTube stops after a few tries and waits for the manager.
+        first.write({'playlist_state': 'pending'})
+        for _try in range(4):
+            self.assertEqual(first.playlist_state, 'pending')
+            missing()
+            first.next_attempt = False
+            self.Video._cron_publish()
+        self.assertEqual((first.state, first.playlist_state), ('done', 'failed'))
+
     def test_publish_needs_the_youtube_connection_and_background_processing(self):
         job = self.saved()
         self.session.test_split_cut()

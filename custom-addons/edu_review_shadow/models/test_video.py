@@ -395,7 +395,14 @@ class SessionTestVideo(models.Model):
         if self.state == 'uploading':
             self._send(config, deadline)
         if self.state == 'done' and self.playlist_state == 'pending':
-            self._add_to_playlist(config)
+            try:
+                self._add_to_playlist(config)
+            except TransferError as exc:
+                if exc.reason != 'playlistNotFound':
+                    raise
+                # YouTube may not know a playlist yet seconds after creating it (session 986, 20/12/2026).
+                raise TransferError('YouTube chưa nhận ra playlist của buổi này (playlistNotFound).', retry=True,
+                                    status=exc.status, reason=exc.reason) from exc
 
     @staticmethod
     def _quota_until():
