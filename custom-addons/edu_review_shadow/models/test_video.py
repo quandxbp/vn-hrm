@@ -577,7 +577,7 @@ class SessionTestVideos(models.Model):
     test_playlist_title = fields.Char('Tên playlist bài test', readonly=True, copy=False,
                                       groups='edu_gvnn.group_edu_manager')
     test_playlist_url = fields.Char('Link playlist bài test', compute='_compute_test_playlist_url',
-                                    groups='edu_gvnn.group_edu_manager')
+                                    compute_sudo=True, groups='edu_gvnn.group_edu_staff')
 
     @api.depends('test_playlist_id')
     def _compute_test_playlist_url(self):

@@ -261,21 +261,34 @@
                             <field name="extra_participants" readonly="(paid or week_locked)" placeholder="Người tham gia khác (không có trong danh sách học viên)"/>
                         </page>
                         <page name="session_videos" string="Video buổi học">
-                            <group string="Phần 1" col="2">
-                                <field name="google_drive_url" widget="url" string="Google Drive" readonly="(paid or week_locked)"
-                                       placeholder="https://drive.google.com/file/d/.../view"/>
-                                <field name="youtube_url" widget="url" string="YouTube" readonly="(paid or week_locked)"
-                                       placeholder="https://youtu.be/..."/>
-                            </group>
-                            <separator string="Các đoạn bổ sung (Phần 2 trở đi)"/>
-                            <div class="text-muted mb-2">Mỗi dòng là một đoạn video, gồm link Google Drive và link YouTube tương ứng.</div>
-                            <field name="recording_part_ids" nolabel="1" class="edu_recording_parts" readonly="(paid or week_locked)">
-                                <tree editable="bottom">
-                                    <field name="number" width="100"/>
-                                    <field name="google_drive_url" widget="url" string="Google Drive"/>
-                                    <field name="youtube_url" widget="url" string="YouTube"/>
-                                </tree>
-                            </field>
+                            <div class="edu_session_videos">
+                                <section class="edu_session_card edu_video_links">
+                                    <div class="edu_session_section_title"><i class="fa fa-link" aria-hidden="true"/><h2>Link video</h2></div>
+                                    <div class="edu_video_part">
+                                        <span class="edu_video_part_name">Phần 1</span>
+                                        <div>
+                                            <label for="google_drive_url" string="Google Drive"/>
+                                            <field name="google_drive_url" widget="url" string="Google Drive" nolabel="1" readonly="(paid or week_locked)"
+                                                   placeholder="https://drive.google.com/file/d/.../view"/>
+                                        </div>
+                                        <div>
+                                            <label for="youtube_url" string="YouTube"/>
+                                            <field name="youtube_url" widget="url" string="YouTube" nolabel="1" readonly="(paid or week_locked)"
+                                                   placeholder="https://youtu.be/..."/>
+                                        </div>
+                                    </div>
+                                    <div class="edu_video_extra" invisible="(paid or week_locked) and not recording_part_ids">
+                                        <div class="edu_video_part_name">Phần 2 trở đi</div>
+                                        <field name="recording_part_ids" nolabel="1" class="edu_recording_parts" readonly="(paid or week_locked)">
+                                            <tree editable="bottom">
+                                                <field name="number" width="100"/>
+                                                <field name="google_drive_url" widget="url" string="Google Drive"/>
+                                                <field name="youtube_url" widget="url" string="YouTube"/>
+                                            </tree>
+                                        </field>
+                                    </div>
+                                </section>
+                            </div>
                         </page>
                         <page string="Ghi chú">
                             <group>

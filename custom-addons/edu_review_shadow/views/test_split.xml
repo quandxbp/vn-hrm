@@ -15,10 +15,14 @@
                     </button>
                 </div>
             </xpath>
-            <xpath expr="//page[@name='session_videos']/*[1]" position="before">
-                <group string="Bài Speaking Test" groups="edu_gvnn.group_edu_manager" invisible="not test_playlist_url">
-                    <field name="test_playlist_url" widget="url" string="Playlist YouTube" readonly="1"/>
-                </group>
+            <xpath expr="//section[hasclass('edu_video_links')]" position="before">
+                <section class="edu_session_card edu_video_playlist" groups="edu_gvnn.group_edu_staff" invisible="not test_playlist_url">
+                    <div class="edu_session_section_title">
+                        <i class="fa fa-youtube-play" aria-hidden="true"/><h2>Playlist Speaking Test</h2>
+                        <field name="test_playlist_url" widget="url" text="Mở trên YouTube" string="Playlist YouTube"
+                               nolabel="1" readonly="1"/>
+                    </div>
+                </section>
             </xpath>
         </field>
     </record>

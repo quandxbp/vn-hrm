@@ -65,20 +65,26 @@
         <field name="name">edu.session.video.upload</field><field name="model">edu.session</field>
         <field name="inherit_id" ref="edu_gvnn.view_edu_session_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//page[@name='session_videos']" position="inside">
+            <xpath expr="//div[hasclass('edu_session_videos')]" position="inside">
                 <field name="video_upload_pending" invisible="1" groups="edu_gvnn.group_edu_manager"/>
-                <separator string="Upload YouTube" groups="edu_gvnn.group_edu_manager"/>
-                <button name="action_upload_youtube" type="object" string="Đẩy lên YouTube" class="btn-primary"
-                        groups="edu_gvnn.group_edu_manager" invisible="not video_upload_pending or state == 'cancel' or week_locked"/>
-                <div class="text-muted mt-2" invisible="video_job_ids" groups="edu_gvnn.group_edu_manager">Chưa có yêu cầu upload video.</div>
-                <field name="video_job_ids" readonly="1" nolabel="1" invisible="not video_job_ids" groups="edu_gvnn.group_edu_manager">
-                    <tree create="false" delete="false">
-                        <field name="create_date"/><field name="part_number"/><field name="state" widget="badge"/>
-                        <field name="progress" widget="progressbar"/><field name="video_url" widget="url"/>
-                        <field name="error"/>
-                        <field name="optimization_state" widget="badge"/>
-                    </tree>
-                </field>
+                <section class="edu_session_card edu_video_uploads" groups="edu_gvnn.group_edu_manager"
+                         invisible="not video_job_ids and not video_upload_pending">
+                    <div class="edu_session_section_title">
+                        <i class="fa fa-cloud-upload" aria-hidden="true"/><h2>Upload YouTube</h2>
+                        <button name="action_upload_youtube" type="object" string="Đẩy lên YouTube" class="btn-primary btn-sm"
+                                invisible="not video_upload_pending or state == 'cancel' or week_locked"/>
+                    </div>
+                    <div class="text-muted" invisible="video_job_ids">Chưa có yêu cầu upload video.</div>
+                    <field name="video_job_ids" readonly="1" nolabel="1" invisible="not video_job_ids">
+                        <tree create="false" delete="false">
+                            <field name="part_number" string="Phần"/><field name="state" widget="badge"/>
+                            <field name="progress" widget="progressbar"/>
+                            <field name="error"/><field name="create_date"/>
+                            <field name="video_url" widget="url" optional="hide"/>
+                            <field name="optimization_state" widget="badge" optional="hide"/>
+                        </tree>
+                    </field>
+                </section>
             </xpath>
         </field>
     </record>

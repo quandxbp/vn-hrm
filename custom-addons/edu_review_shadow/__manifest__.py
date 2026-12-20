@@ -1,6 +1,6 @@
 {
     'name': 'GVNN - Nhận xét AI chạy song song (worker nội bộ)',
-    'version': '17.0.1.14.4',
+    'version': '17.0.1.14.5',
     'license': 'LGPL-3',
     'summary': 'Kim Worker (review worker nội bộ): báo cáo AI chính cho buổi chưa có nhận xét, Gemini dự phòng; so sánh với Gemini.',
     'depends': ['edu_gvnn', 'edu_session_review', 'edu_video'],
