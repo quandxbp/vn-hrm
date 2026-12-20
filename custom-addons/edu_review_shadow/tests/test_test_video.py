@@ -2,6 +2,9 @@
 import re
 from unittest.mock import patch
 
+from lxml import etree
+
+from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
 
@@ -198,6 +201,7 @@ class TestSpeakingTestVideos(SplitBase):
             self.session.test_split_publish()
         self.env.ref('edu_review_shadow.cron_test_videos').active = True
         self.session.test_split_publish()
+        self.assertFalse(self.session.test_playlist_url)
         videos = self.Video.search([('session_id', '=', self.session.id)])
         self.assertEqual(videos.mapped('state'), ['queued', 'queued'])
         anna, ben = videos
@@ -221,7 +225,8 @@ class TestSpeakingTestVideos(SplitBase):
         self.assertEqual([v for _i, _p, v in self.youtube.items], ['video000001', 'video000002'])
         self.assertFalse(anna._path().exists())
         data = self.session.test_split_data()
-        self.assertTrue(data['videos']['playlist_url'].endswith('PLtest00000001'))
+        self.assertEqual(data['videos']['playlist_url'], 'https://www.youtube.com/playlist?list=PLtest00000001')
+        self.assertEqual(self.session.test_playlist_url, data['videos']['playlist_url'])
         self.assertTrue(all(s['video']['locked'] for s in data['segments']))
         # The same list (another heard name) still saves; the videos stay linked.
         self.session.test_split_save([segment(1, 60, 1, 600, student_id=self.anna.id, heard_name='Anna'),
@@ -281,6 +286,19 @@ class TestSpeakingTestVideos(SplitBase):
             for vals in ({'teacher_hours': 9}, {'test_playlist_id': 'PLother0000001'}):
                 with self.assertRaises(UserError), self.env.cr.savepoint():
                     session.write(vals)
+
+    def test_playlist_link_is_on_the_session_form_for_managers_only(self):
+        def form(group):
+            user = self.env['res.users'].create({'name': group, 'login': 'playlist-' + group, 'groups_id': [
+                fields.Command.set([self.env.ref('base.group_user').id, self.env.ref('edu_gvnn.' + group).id])]})
+            arch = self.env['edu.session'].with_user(user).get_view(
+                self.env.ref('edu_gvnn.view_edu_session_form').id, 'form')['arch']
+            return etree.fromstring(arch).xpath('//field[@name="test_playlist_url"]')
+        link, = form('group_edu_manager')
+        self.assertEqual(link.get('widget'), 'url')
+        self.assertEqual(link.getparent().get('invisible'), 'not test_playlist_url')
+        self.assertEqual(link.getparent().getparent().get('name'), 'session_videos')
+        self.assertFalse(form('group_edu_staff'))
 
     def test_changed_segment_drops_its_unpublished_cut(self):
         job = self.saved()

@@ -576,6 +576,14 @@ class SessionTestVideos(models.Model):
     test_playlist_id = fields.Char('Playlist bài test', readonly=True, copy=False, groups='edu_gvnn.group_edu_manager')
     test_playlist_title = fields.Char('Tên playlist bài test', readonly=True, copy=False,
                                       groups='edu_gvnn.group_edu_manager')
+    test_playlist_url = fields.Char('Link playlist bài test', compute='_compute_test_playlist_url',
+                                    groups='edu_gvnn.group_edu_manager')
+
+    @api.depends('test_playlist_id')
+    def _compute_test_playlist_url(self):
+        for session in self:
+            session.test_playlist_url = (session.test_playlist_id and
+                                         'https://www.youtube.com/playlist?list=' + session.test_playlist_id)
 
     def _test_segment_key(self, segment, signature=None):
         return cut_key(signature or segment.source_signature, segment.start_part, segment.start_seconds,
@@ -610,8 +618,7 @@ class SessionTestVideos(models.Model):
             'pending': any(v.state in ('cutting', 'queued', 'uploading') for v in videos.values()),
             'channel': config.channel_name or '',
             'privacy': dict(config._fields['privacy'].selection).get(config.privacy, ''),
-            'playlist_url': ('https://www.youtube.com/playlist?list=' + self.sudo().test_playlist_id
-                             if self.sudo().test_playlist_id else False),
+            'playlist_url': self.sudo().test_playlist_url,
             'playlist_title': self.sudo().test_playlist_title or '',
             'others': [{'label': v._label(), 'status': v._status(), 'url': v.video_url or False} for v in others],
         }

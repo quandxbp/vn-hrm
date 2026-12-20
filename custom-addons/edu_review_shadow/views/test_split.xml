@@ -15,6 +15,11 @@
                     </button>
                 </div>
             </xpath>
+            <xpath expr="//page[@name='session_videos']/*[1]" position="before">
+                <group string="Bài Speaking Test" groups="edu_gvnn.group_edu_manager" invisible="not test_playlist_url">
+                    <field name="test_playlist_url" widget="url" string="Playlist YouTube" readonly="1"/>
+                </group>
+            </xpath>
         </field>
     </record>
 </odoo>
